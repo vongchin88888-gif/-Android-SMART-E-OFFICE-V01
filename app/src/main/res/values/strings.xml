@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">LHSE Smart Office</string>
+    <string name="org_full_name">Lao State Enterprise Holding (LHSE)</string>
+    <string name="platform_name">SMART-OFFICE-COMPLEX</string>
+    <string name="phase_zero_badge">PHASE 0 BLUEPRINT • DEMO DATA</string>
+    <string name="cd_lhse_emblem">LHSE Sovereign Institutional Emblem</string>
+    <string name="cd_hero_banner">LHSE Smart Office Complex Architectural Banner</string>
+    <string name="cd_open_drawer">Open Module Navigation</string>
+    <string name="cd_global_search">Open Global Search</string>
+    <string name="cd_notifications">Open Notification Center</string>
+    <string name="cd_language_switch">Switch Language between English and Lao</string>
+    <string name="cd_user_profile">Switch RBAC Role and User Profile</string>
+</resources>

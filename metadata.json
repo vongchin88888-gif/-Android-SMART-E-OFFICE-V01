@@ -1,0 +1,6 @@
+{
+  "name": "LHSE Smart Office",
+  "description": "Phase 0 Enterprise Architecture Blueprint (Deliverables A-R) and Interactive 19-Module UX Prototype for Lao State Enterprise Holding (LHSE) SMART-OFFICE-COMPLEX.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
