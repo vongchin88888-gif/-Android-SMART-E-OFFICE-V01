@@ -61,11 +61,7 @@ fun SmartOfficeAppShell(vm: SmartOfficeViewModel) {
         }
     }
 
-    LhseSmartOfficeTheme(
-        darkTheme = state.darkMode,
-        isLao = state.language == AppLanguage.LO
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isExpandedScreen = maxWidth >= 840.dp
 
             if (isExpandedScreen) {
@@ -151,7 +147,6 @@ fun SmartOfficeAppShell(vm: SmartOfficeViewModel) {
                 }
             }
         }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

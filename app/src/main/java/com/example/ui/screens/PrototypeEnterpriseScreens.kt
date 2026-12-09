@@ -19,124 +19,9 @@ import com.example.ui.theme.*
 import com.example.viewmodel.SmartOfficeUiState
 import com.example.viewmodel.SmartOfficeViewModel
 
-// 17. Meeting Room & Resource Calendar Wireframe (Module 12)
-@Composable
-fun MeetingRoomsWireframeScreen(
-    state: SmartOfficeUiState,
-    vm: SmartOfficeViewModel
-) {
-    val lang = state.language
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
-    ) {
-        item { DemoDataBanner(lang = lang, role = state.currentRole) }
-        item {
-            SectionHeaderRow(
-                title = if (lang == AppLanguage.LO) "ຈອງຫ້ອງປະຊຸມ ແລະ ອຸປະກອນ" else "Meeting Room Calendar",
-                subtitle = "PostgreSQL GIST Overlap Lock • QR Check-In • Catering",
-                actionLabel = "Book Room",
-                onActionClick = {
-                    vm.showSweetAlert(
-                        SweetAlertState(
-                            type = SweetAlertType.SUCCESS,
-                            title = BiText("Room Reservation Checked", "ກວດສອບຕາຕະລາງຫ້ອງສຳເລັດ"),
-                            message = BiText("Zero overlap conflict confirmed by DB GIST constraint. QR Check-In token generated.", "ຫ້ອງວ່າງພ້ອມສ້າງລະຫັດ QR Check-In ແລ້ວ."),
-                            confirmLabel = BiText("OK", "ຕົກລົງ"),
-                            cancelLabel = null
-                        )
-                    )
-                },
-                actionTag = "meeting_book_button"
-            )
-        }
-        items(state.meetings) { m ->
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatusBadge(text = m.timeSlot, toneColor = SovereignNavy)
-                        StatusBadge(text = m.status, toneColor = if (m.qrCheckedIn) EmeraldOperational else SovereignGold)
-                    }
-                    Text(m.title, style = MaterialTheme.typography.titleMedium)
-                    Text("${m.roomName} • Host: ${m.organizer} • ${m.attendees} attendees", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!m.qrCheckedIn) {
-                        FilledTonalButton(
-                            onClick = { vm.triggerQrMeetingCheckIn(m) },
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("meeting_qr_${m.id}")
-                        ) {
-                            Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Simulate QR Check-In")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+// 17. Meeting Room & Resource Calendar Wireframe (Module 12) -> moved to MeetingRoomBookingScreen.kt
 
-// 18. Asset Registry Wireframe (Module 13)
-@Composable
-fun AssetRegistryWireframeScreen(
-    state: SmartOfficeUiState,
-    vm: SmartOfficeViewModel
-) {
-    val lang = state.language
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
-    ) {
-        item { DemoDataBanner(lang = lang, role = state.currentRole) }
-        item {
-            SectionHeaderRow(
-                title = if (lang == AppLanguage.LO) "ທະບຽນຊັບສິນ ແລະ ຄ່າຫຼຸ້ຍຫ້ຽນ" else "Asset Registry & Depreciation",
-                subtitle = "Linked to Procurement Goods Receipt & Dept Custody"
-            )
-        }
-        items(state.assets) { asset ->
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatusBadge(text = asset.assetTag, toneColor = SovereignNavy)
-                        StatusBadge(text = asset.status, toneColor = EmeraldOperational)
-                    }
-                    Text(asset.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${asset.category} • Custodian: ${asset.assignedTo} • Book Value: ${asset.bookValueMlak}M LAK", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                vm.showSweetAlert(
-                                    SweetAlertState(
-                                        type = SweetAlertType.CONFIRMATION,
-                                        title = BiText("Initiate Custody Transfer", "ໂອນຍ້າຍຜູ້ຮັບຜິດຊອບຊັບສິນ"),
-                                        message = BiText("Route custody transfer for ${asset.assetTag} through receiving Department Head?", "ສົ່ງຄຳຮ້ອງໂອນຍ້າຍຊັບສິນ ${asset.assetTag}?"),
-                                        confirmLabel = BiText("Submit Transfer", "ສົ່ງຄຳຮ້ອງ")
-                                    )
-                                )
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("asset_transfer_${asset.id}")
-                        ) { Text("Transfer") }
-                        OutlinedButton(
-                            onClick = { vm.triggerDeleteGuardDemo(asset.assetTag) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CrimsonAlert),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("asset_dispose_${asset.id}")
-                        ) { Text("Dispose") }
-                    }
-                }
-            }
-        }
-    }
-}
+// 18. Asset Registry Wireframe (Module 13) -> moved to AssetManagementScreen.kt
 
 // 19. Tasks & Projects Dashboard Wireframe (Module 14)
 @Composable
@@ -423,6 +308,25 @@ fun SystemAdminWireframeScreen(
                             checked = state.darkMode,
                             onCheckedChange = { vm.toggleDarkMode() },
                             modifier = Modifier.testTag("sysadmin_theme_switch")
+                        )
+                    }
+                    HorizontalDivider()
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (lang == AppLanguage.LO) "ສີ Dynamic Material You (Android 12+)" else "Material You Dynamic Color (Android 12+)",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = if (state.useDynamicColor) "Wallpaper Dynamic Palette" else "LHSE Sovereign Navy & Gold",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.useDynamicColor,
+                            onCheckedChange = { vm.toggleDynamicColor() },
+                            modifier = Modifier.testTag("sysadmin_dynamic_color_switch")
                         )
                     }
                     HorizontalDivider()

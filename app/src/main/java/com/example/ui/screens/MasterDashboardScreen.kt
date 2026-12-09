@@ -1,0 +1,610 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.BlueprintDeliverablesJtoR
+import com.example.data.DemoRepository
+import com.example.model.*
+import com.example.ui.components.*
+import com.example.ui.theme.*
+import com.example.viewmodel.SmartOfficeUiState
+import com.example.viewmodel.SmartOfficeViewModel
+
+private enum class ModuleCategoryFilter(val label: BiText) {
+    ALL(BiText("All (19)", "ທັງໝົດ (19)")),
+    CORE(BiText("Executive & Core", "ບໍລິຫານ")),
+    PEOPLE(BiText("People & HR", "ບຸກຄະລາກອນ")),
+    EOFFICE(BiText("E-Office & Flow", "E-Office")),
+    FINANCE_OPS(BiText("Finance & Ops", "ການເງິນ & ປະຕິບັດການ")),
+    INTEL_ADMIN(BiText("Intel & Admin", "ວິເຄາະ & ລະບົບ"))
+}
+
+private data class EnterpriseModuleCardItem(
+    val number: Int,
+    val code: String,
+    val category: ModuleCategoryFilter,
+    val title: BiText,
+    val subtitle: BiText,
+    val metricBadge: String,
+    val icon: ImageVector,
+    val accentColor: Color,
+    val onOpen: () -> Unit
+)
+
+/**
+ * Module 01 — Master Dashboard Screen for LHSE SMART-OFFICE-COMPLEX.
+ * Features an executive hero banner, real-time KPI summary, category filter,
+ * responsive grid cards for all 19 enterprise modules, 5-department budget chart,
+ * and actionable approval inbox preview.
+ */
+@Composable
+fun MasterDashboardScreen(
+    state: SmartOfficeUiState,
+    vm: SmartOfficeViewModel
+) {
+    val lang = state.language
+    var selectedCategory by remember { mutableStateOf(ModuleCategoryFilter.ALL) }
+
+    val pendingApprovals = state.approvals.count { it.status == "Pending" }
+    val unreadNotifications = state.notifications.count { it.unread }
+    val totalAllocated = state.budgetLines.sumOf { it.allocatedMlak }
+    val totalRemaining = state.budgetLines.sumOf { it.remainingMlak }
+    val pendingAiCount = state.aiSuggestions.count { it.reviewStatus == "Advisory Only" }
+
+    val all19Modules = remember(
+        state.employees.size,
+        state.attendanceRecords.size,
+        state.leaveRequests.size,
+        state.documents.size,
+        pendingApprovals,
+        totalRemaining,
+        state.procurements.size,
+        state.vehicles.size,
+        state.meetings.size,
+        state.assets.size,
+        state.tasks.size,
+        unreadNotifications,
+        pendingAiCount,
+        state.auditLogs.size
+    ) {
+        listOf(
+            EnterpriseModuleCardItem(
+                number = 1, code = "M01", category = ModuleCategoryFilter.CORE,
+                title = BiText("Master Dashboard", "ແດຊບອດຫຼັກອົງກອນ"),
+                subtitle = BiText("Executive KPIs & 5-Dept Overview", "ພາບລວມ KPI ທັງ 5 ພະແນກ"),
+                metricBadge = "Live KPIs",
+                icon = Icons.Filled.Dashboard, accentColor = SovereignNavy,
+                onOpen = {
+                    vm.showSweetAlert(
+                        SweetAlertState(
+                            type = SweetAlertType.SUCCESS,
+                            title = BiText("Module 01 • Executive Overview", "ໂມດູນ 01 • ແດຊບອດຫຼັກ"),
+                            message = BiText(
+                                "You are viewing the central Master Dashboard unifying HR, Finance, Procurement, Fleet, E-Office, Meetings & KPIs from one PostgreSQL source of truth.",
+                                "ທ່ານກຳລັງເບິ່ງແດຊບອດຫຼັກທີ່ເຊື່ອມໂຍງທັງ 19 ໂມດູນຈາກຖານຂໍ້ມູນ PostgreSQL ດຽວ."
+                            ),
+                            confirmLabel = BiText("Open Blueprint A–R", "ເປີດແຜນ A–R"),
+                            cancelLabel = BiText("Stay Here", "ຢູ່ໜ້ານີ້"),
+                            onConfirm = { vm.setWorkspaceMode(WorkspaceMode.BLUEPRINT) }
+                        )
+                    )
+                }
+            ),
+            EnterpriseModuleCardItem(
+                number = 2, code = "M02", category = ModuleCategoryFilter.CORE,
+                title = BiText("Organization", "ໂຄງສ້າງອົງກອນ"),
+                subtitle = BiText("5 Departments, Org Chart & Cost Centers", "5 ພະແນກ, ຕຳແໜ່ງ & ລະບຽບ"),
+                metricBadge = "${DemoRepository.departments.size} Depts",
+                icon = Icons.Filled.AccountTree, accentColor = SovereignNavyLight,
+                onOpen = { vm.navigateTo(WireframeRoute.ORGANIZATION) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 3, code = "M03", category = ModuleCategoryFilter.PEOPLE,
+                title = BiText("Employee Master", "ຄຸ້ມຄອງພະນັກງານ"),
+                subtitle = BiText("Profiles, Directory & Excel Import", "ປະຫວັດ & ນຳເຂົ້າ Excel ທາງການ"),
+                metricBadge = "${state.employees.size} DEMO",
+                icon = Icons.Filled.Badge, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.EMPLOYEE_LIST) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 4, code = "M04", category = ModuleCategoryFilter.PEOPLE,
+                title = BiText("Attendance", "ການເຂົ້າ-ອອກວຽກ"),
+                subtitle = BiText("ZKTeco K50 Adapter & GPS 50m", "ເຄື່ອງສະແກນ K50 & GPS 50m"),
+                metricBadge = "${state.attendanceRecords.size} Logs",
+                icon = Icons.Filled.Fingerprint, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.ATTENDANCE) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 5, code = "M05", category = ModuleCategoryFilter.PEOPLE,
+                title = BiText("Leave & HR", "ການລາພັກ & HR"),
+                subtitle = BiText("Leave Balances, Overtime & KPIs", "ສິດລາພັກ, ລ່ວງເວລາ & ປະເມີນ"),
+                metricBadge = "${state.leaveRequests.size} Reqs",
+                icon = Icons.Filled.EventAvailable, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.LEAVE_HR) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 6, code = "M06", category = ModuleCategoryFilter.PEOPLE,
+                title = BiText("Payroll", "ບໍລິຫານເງິນເດືອນ"),
+                subtitle = BiText("Confidential Salaries & Payslips", "ໂຄງສ້າງເງິນເດືອນ & ໃບເງິນເດືອນ"),
+                metricBadge = "Protected",
+                icon = Icons.Filled.Payments, accentColor = SovereignGold,
+                onOpen = { vm.navigateTo(WireframeRoute.PAYROLL) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 7, code = "M07", category = ModuleCategoryFilter.EOFFICE,
+                title = BiText("E-Office & Docs", "ເອກະສານ E-Office"),
+                subtitle = BiText("In/Out Registry, PKI Sign & QR Seal", "ທະບຽນເອກະສານ, ລາຍເຊັນ & QR"),
+                metricBadge = "${state.documents.size} Docs",
+                icon = Icons.Filled.Description, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.EOFFICE_REGISTRY) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 8, code = "M08", category = ModuleCategoryFilter.EOFFICE,
+                title = BiText("Workflow & Approvals", "ຂັ້ນຕອນອະນຸມັດ"),
+                subtitle = BiText("Sequential & Parallel (ALL / ANY)", "ອະນຸມັດຕາມລຳດັບ & ຂະໜານ"),
+                metricBadge = "$pendingApprovals Pending",
+                icon = Icons.Filled.FactCheck, accentColor = SovereignGold,
+                onOpen = { vm.navigateTo(WireframeRoute.APPROVAL_INBOX) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 9, code = "M09", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Budget Control", "ຄຸ້ມຄອງງົບປະມານ"),
+                subtitle = BiText("Allocations & Atomic Reservations", "ຈັດສັນ & ຈອງງົບປ້ອງກັນເກີນ"),
+                metricBadge = "${"%.0f".format(totalRemaining)}M Rem",
+                icon = Icons.Filled.AccountBalanceWallet, accentColor = SovereignNavy,
+                onOpen = { vm.navigateTo(WireframeRoute.BUDGET) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 10, code = "M10", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Procurement", "ຈັດຊື້-ຈັດຈ້າງ"),
+                subtitle = BiText("PR, RFQ Comparison, PO & Receipt", "ໃບສະເໜີ, ປຽບທຽບລາຄາ & PO"),
+                metricBadge = "${state.procurements.size} Active",
+                icon = Icons.Filled.ShoppingCartCheckout, accentColor = AmberWarning,
+                onOpen = { vm.navigateTo(WireframeRoute.PROCUREMENT) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 11, code = "M11", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Fleet & Vehicles", "ຍານພາຫະນະ"),
+                subtitle = BiText("Bookings, Drivers, Fuel & Service", "ຈອງລົດ, ຄົນຂັບ & ນ້ຳມັນ"),
+                metricBadge = "${state.vehicles.size} Vehicles",
+                icon = Icons.Filled.DirectionsCar, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.FLEET) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 12, code = "M12", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Meeting Rooms", "ຈອງຫ້ອງປະຊຸມ"),
+                subtitle = BiText("Calendar, Equipment & QR Check-In", "ຕາຕະລາງຫ້ອງ & ສະແກນ QR"),
+                metricBadge = "${state.meetings.size} Today",
+                icon = Icons.Filled.MeetingRoom, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.MEETING_ROOMS) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 13, code = "M13", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Asset Registry", "ທະບຽນຊັບສິນ"),
+                subtitle = BiText("Custody, Transfers & Depreciation", "ມອບໝາຍ, ໂອນຍ້າຍ & ຄ່າຫຼຸ້ຍຫ້ຽນ"),
+                metricBadge = "${state.assets.size} Assets",
+                icon = Icons.Filled.Inventory2, accentColor = SovereignGold,
+                onOpen = { vm.navigateTo(WireframeRoute.ASSETS) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 14, code = "M14", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Tasks & Projects", "ວຽກງານ & ໂຄງການ"),
+                subtitle = BiText("Milestones, Timelines & Progress", "ຕິດຕາມໂຄງການ & ຄວາມຄືບໜ້າ"),
+                metricBadge = "${state.tasks.size} Active",
+                icon = Icons.Filled.AssignmentTurnedIn, accentColor = SovereignNavyLight,
+                onOpen = { vm.navigateTo(WireframeRoute.TASKS_PROJECTS) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 15, code = "M15", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Notifications", "ການແຈ້ງເຕືອນ"),
+                subtitle = BiText("System, Approval & Email Alerts", "ແຈ້ງເຕືອນອະນຸມັດ & ປະກາດ"),
+                metricBadge = if (unreadNotifications > 0) "$unreadNotifications Unread" else "${state.notifications.size} All",
+                icon = Icons.Filled.NotificationsActive, accentColor = AmberWarning,
+                onOpen = { vm.setNotificationsSheetOpen(true) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 16, code = "M16", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Reports & Analytics", "ລາຍງານ & ວິເຄາະ"),
+                subtitle = BiText("Enterprise Packs & PDF/Excel Export", "ລາຍງານລວມ & ສົ່ງອອກ PDF/XLS"),
+                metricBadge = "PDF / XLS",
+                icon = Icons.Filled.Assessment, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.REPORTS) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 17, code = "M17", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("AI & Data Quality", "AI & ຄຸນນະພາບຂໍ້ມູນ"),
+                subtitle = BiText("Advisory Summaries & Duplicate Flags", "ແນະນຳຂໍ້ມູນຊ້ຳ (ບໍ່ແກ້ອັດຕະໂນມັດ)"),
+                metricBadge = "$pendingAiCount Advisory",
+                icon = Icons.Filled.AutoAwesome, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.AI_ASSISTANT) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 18, code = "M18", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Security & Audit", "ຄວາມປອດໄພ & Audit"),
+                subtitle = BiText("11 Roles, MFA & Immutable Logs", "RBAC, MFA & ປະຫວັດກວດສອບ"),
+                metricBadge = "${state.auditLogs.size} Events",
+                icon = Icons.Filled.Shield, accentColor = CrimsonAlert,
+                onOpen = { vm.navigateTo(WireframeRoute.SECURITY_RBAC) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 19, code = "M19", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("System Admin", "ຕັ້ງຄ່າລະບົບຫຼັກ"),
+                subtitle = BiText("EN/LO Packs, Adapters & Cloud Backup", "ພາສາ, ຕັ້ງຄ່າ K50 & ສຳຮອງຂໍ້ມູນ"),
+                metricBadge = state.language.code,
+                icon = Icons.Filled.SettingsApplications, accentColor = SovereignNavy,
+                onOpen = { vm.navigateTo(WireframeRoute.SYSTEM_ADMIN) }
+            )
+        )
+    }
+
+    val visibleModules = remember(all19Modules, selectedCategory) {
+        if (selectedCategory == ModuleCategoryFilter.ALL) all19Modules
+        else all19Modules.filter { it.category == selectedCategory }
+    }
+
+    val rbacLookup = remember(state.currentRole) {
+        BlueprintDeliverablesJtoR.rbacMatrix.associate { entry ->
+            entry.moduleNumber to (entry.rolePermissions[state.currentRole] ?: "V")
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val gridColumns = when {
+            maxWidth >= 900.dp -> 4
+            maxWidth >= 600.dp -> 3
+            else -> 2
+        }
+        val chunkedModules = remember(visibleModules, gridColumns) {
+            visibleModules.chunked(gridColumns)
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
+        ) {
+            item { DemoDataBanner(lang = lang, role = state.currentRole) }
+
+            // Executive Hero Banner
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(172.dp)
+                        .clip(MaterialTheme.shapes.large)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_lhse_hero_1796545731517),
+                        contentDescription = stringResource(R.string.cd_hero_banner),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        SovereignNavyDeep.copy(alpha = 0.94f),
+                                        SovereignNavy.copy(alpha = 0.72f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatusBadge(text = "ONE PLATFORM • 19 MODULES", toneColor = SovereignGoldBright)
+                            StatusBadge(text = "5 DEPTS", toneColor = EmeraldOperational)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.org_full_name),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = SovereignGoldBright
+                            )
+                            Text(
+                                text = stringResource(R.string.platform_name),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White
+                            )
+                            Text(
+                                text = if (lang == AppLanguage.LO)
+                                    "ແດຊບອດຫຼັກລວມສູນ • ຖານຂໍ້ມູນ PostgreSQL ດຽວ • 19 ໂມດູນເຊື່ອມໂຍງ"
+                                else
+                                    "Central Digital Workplace • Single PostgreSQL Source of Truth",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Quick Action Bar (Blueprint + Approvals)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { vm.setWorkspaceMode(WorkspaceMode.BLUEPRINT) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SovereignNavy),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("open_blueprint_hub_button")
+                    ) {
+                        Icon(Icons.Filled.Architecture, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (lang == AppLanguage.LO) "ແຜນແມ່ບົດ A–R" else "Phase 0 Blueprint (A–R)")
+                    }
+                    OutlinedButton(
+                        onClick = { vm.navigateTo(WireframeRoute.APPROVAL_INBOX) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("open_approvals_quick_button")
+                    ) {
+                        Icon(Icons.Filled.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (lang == AppLanguage.LO) "ລໍຖ້າອະນຸມັດ ($pendingApprovals)" else "Approvals ($pendingApprovals)")
+                    }
+                }
+            }
+
+            // Quick-Action Launcher for Lao State Enterprise Holding
+            item {
+                ExecutiveQuickActionLauncher(state = state, vm = vm, columns = gridColumns)
+            }
+
+            // Executive KPI Widgets Suite + Radial Health Gauges
+            item {
+                ExecutiveKpiWidgetsSection(state = state, vm = vm)
+            }
+
+            // Corporate Announcements Board with Read-Receipt & Broadcast Composer
+            item {
+                CorporateAnnouncementsSection(state = state, vm = vm)
+            }
+
+            // 19 Enterprise Modules Grid Header & Filter Chips
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "19 ໂມດູນຫຼັກ SMART-OFFICE-COMPLEX" else "All 19 Enterprise Modules",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "ແຕະກາດໃດໜຶ່ງເພື່ອເປີດໂມດູນ • ສະແດງສິດທິ RBAC ຕາມບົດບາດປັດຈຸບັນ"
+                        else
+                            "Tap any module card to launch • RBAC scope badges reflect active role",
+                        actionLabel = if (lang == AppLanguage.LO) "ອອກແບບ Flow" else "Workflow",
+                        onActionClick = { vm.navigateTo(WireframeRoute.WORKFLOW_DESIGNER) },
+                        actionTag = "dashboard_open_workflow_designer"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ModuleCategoryFilter.entries.forEach { cat ->
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = { Text(cat.label.get(lang), style = MaterialTheme.typography.labelMedium) },
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("module_filter_${cat.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Responsive Multi-Column Grid Cards for All 19 Modules
+            items(chunkedModules, key = { row -> row.joinToString("_") { it.code } }) { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowItems.forEach { module ->
+                        val permText = rbacLookup[module.number] ?: "V"
+                        val isDenied = permText.startsWith("DENY")
+                        EnterpriseModuleGridCard(
+                            module = module,
+                            lang = lang,
+                            rbacBadge = permText,
+                            isDenied = isDenied,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    // Fill trailing empty slots on final row for balanced grid geometry
+                    val remainingSlots = gridColumns - rowItems.size
+                    repeat(remainingSlots) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // 5-Department Budget Utilization Chart Card
+            item {
+                Card(
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SectionHeaderRow(
+                            title = if (lang == AppLanguage.LO) "ການນຳໃຊ້ງົບປະມານ 5 ພະແນກ (DEMO)" else "5-Department Budget Utilization (DEMO)",
+                            subtitle = "Central Budget Control • Transaction-Safe Reservations",
+                            actionLabel = if (lang == AppLanguage.LO) "ເບິ່ງທັງໝົດ" else "Budget",
+                            onActionClick = { vm.navigateTo(WireframeRoute.BUDGET) },
+                            actionTag = "dashboard_open_budget_button"
+                        )
+                        BudgetUtilizationCanvas(lines = state.budgetLines)
+                    }
+                }
+            }
+
+            // Pending Approvals Action Preview
+            item {
+                SectionHeaderRow(
+                    title = if (lang == AppLanguage.LO) "ລາຍການອະນຸມັດດ່ວນ" else "Actionable Approval Queue",
+                    subtitle = "Sequential & Parallel (ALL / ANY) Central Workflow Engine"
+                )
+            }
+            items(state.approvals.take(2), key = { it.id }) { item ->
+                ApprovalQuickCard(item = item, lang = lang, vm = vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnterpriseModuleGridCard(
+    module: EnterpriseModuleCardItem,
+    lang: AppLanguage,
+    rbacBadge: String,
+    isDenied: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val cardAccent = if (isDenied) CrimsonAlert else module.accentColor
+    Card(
+        onClick = module.onOpen,
+        modifier = modifier
+            .heightIn(min = 152.dp)
+            .testTag("module_grid_card_${module.code.lowercase()}"),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDenied) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isDenied) CrimsonAlert.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top Row: Icon + Module Number + Live Metric Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(cardAccent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isDenied) Icons.Filled.Lock else module.icon,
+                        contentDescription = module.title.get(lang),
+                        tint = cardAccent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = module.code,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = cardAccent
+                    )
+                    StatusBadge(text = module.metricBadge, toneColor = cardAccent)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Middle: Module Title & Bilingual Subtitle
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = module.title.get(lang),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = module.subtitle.get(lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Bottom RBAC Permission Tag
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isDenied) "RBAC: DENY" else "RBAC: $rbacBadge",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = MonoFontFamily,
+                    color = if (isDenied) CrimsonAlert else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Filled.ArrowOutward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}

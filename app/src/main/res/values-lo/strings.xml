@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">LHSE Smart Office</string>
+    <string name="org_full_name">ລັດວິສາຫະກິດຖືຮຸ້ນລາວ (LHSE)</string>
+    <string name="platform_name">SMART-OFFICE-COMPLEX</string>
+    <string name="phase_zero_badge">ແຜນແມ່ບົດ PHASE 0 • ຂໍ້ມູນທົດລອງ</string>
+    <string name="cd_lhse_emblem">ກາສັນຍາລັກ ລັດວິສາຫະກິດຖືຮຸ້ນລາວ (LHSE)</string>
+    <string name="cd_hero_banner">ຮູບພາບສຳນັກງານໃຫຍ່ LHSE Smart Office Complex</string>
+    <string name="cd_open_drawer">ເປີດເມນູນຳທາງ 19 ໂມດູນ</string>
+    <string name="cd_global_search">ເປີດການຄົ້ນຫາທົ່ວລະບົບ</string>
+    <string name="cd_notifications">ເປີດສູນແຈ້ງເຕືອນ</string>
+    <string name="cd_language_switch">ປ່ຽນພາສາລະຫວ່າງ ພາສາລາວ ແລະ ພາສາອັງກິດ</string>
+    <string name="cd_user_profile">ປ່ຽນບົດບາດ RBAC ແລະ ໂປຣໄຟລ໌ຜູ້ໃຊ້</string>
+</resources>

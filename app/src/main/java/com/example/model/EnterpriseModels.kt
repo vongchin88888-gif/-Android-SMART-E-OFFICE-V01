@@ -312,7 +312,13 @@ data class DemoDocument(
     val version: String,
     val status: String,
     val signatureType: String, // Electronic, Digital PKI, Unsigned
-    val qrHash: String
+    val qrHash: String,
+    val counterparty: String = "LHSE Internal Office",
+    val registeredDate: String = "06 Dec 2026",
+    val signedBy: String? = null,
+    val stampApplied: Boolean = false,
+    val sha256Digest: String = "8f4a91c2d7e0b3a6...41e9",
+    val versionNotes: List<String> = listOf("v1.0 • Registered in LHSE E-Office")
 )
 
 data class DemoApprovalItem(
@@ -360,8 +366,16 @@ data class DemoVehicle(
     val driver: String,
     val status: String, // Available, On Trip, Maintenance
     val mileageKm: Int,
-    val insuranceExpiry: String
-)
+    val insuranceExpiry: String,
+    val vehicleType: String = "Executive SUV",
+    val fuelType: String = "Diesel",
+    val seats: Int = 7,
+    val departmentCode: String = "PRC-FLT",
+    val nextServiceKm: Int = mileageKm + 5000,
+    val fuelLevelPct: Int = 80
+) {
+    val kmToService: Int get() = (nextServiceKm - mileageKm).coerceAtLeast(0)
+}
 
 data class DemoMeetingBooking(
     val id: String,
@@ -371,7 +385,14 @@ data class DemoMeetingBooking(
     val timeSlot: String,
     val attendees: Int,
     val status: String,
-    val qrCheckedIn: Boolean
+    val qrCheckedIn: Boolean,
+    val dateLabel: String = "2026-12-08",
+    val startHour: Int = 9,
+    val endHour: Int = 11,
+    val departmentCode: String = "EXEC",
+    val equipmentReserved: List<String> = emptyList(),
+    val cateringRequested: Boolean = false,
+    val qrToken: String = "QR-MTG-DEMO"
 )
 
 data class DemoAssetItem(
@@ -382,8 +403,20 @@ data class DemoAssetItem(
     val assignedTo: String,
     val departmentCode: String,
     val bookValueMlak: Double,
-    val status: String
-)
+    val status: String,
+    val purchaseCostMlak: Double = bookValueMlak,
+    val usefulLifeYears: Int = 5,
+    val accumulatedDepMlak: Double = 0.0,
+    val acquisitionDate: String = "2024-06-15",
+    val location: String = "LHSE HQ Vientiane",
+    val serialNumber: String = "SN-LHSE-DEMO",
+    val tags: List<String> = listOf("Capitalized")
+) {
+    val monthlyDepMlak: Double
+        get() = if (usefulLifeYears > 0) purchaseCostMlak / (usefulLifeYears * 12.0) else 0.0
+    val bookValueRatio: Float
+        get() = if (purchaseCostMlak > 0.0) (bookValueMlak / purchaseCostMlak).toFloat().coerceIn(0f, 1f) else 0f
+}
 
 data class DemoProjectTask(
     val id: String,
@@ -424,3 +457,369 @@ data class DemoNotification(
     val timestamp: String,
     val unread: Boolean
 )
+
+data class DemoLeaveBalance(
+    val code: String,
+    val nameEn: String,
+    val nameLo: String,
+    val entitledDays: Double,
+    val usedDays: Double,
+    val pendingDays: Double
+) {
+    val remainingDays: Double get() = (entitledDays - usedDays - pendingDays).coerceAtLeast(0.0)
+    val usedFraction: Float get() = if (entitledDays > 0) (usedDays / entitledDays).toFloat().coerceIn(0f, 1f) else 0f
+    val committedFraction: Float get() = if (entitledDays > 0) ((usedDays + pendingDays) / entitledDays).toFloat().coerceIn(0f, 1f) else 0f
+}
+
+data class DemoOvertimeRequest(
+    val id: String,
+    val refCode: String,
+    val empName: String,
+    val departmentCode: String,
+    val workDate: String,
+    val timeRange: String,
+    val hours: Double,
+    val rateLabel: String, // "1.5x Weekday" or "2.0x Weekend/Holiday"
+    val reason: String,
+    val status: String,
+    val approverStep: String
+)
+
+data class DemoPerformanceEval(
+    val id: String,
+    val empCode: String,
+    val empName: String,
+    val departmentCode: String,
+    val period: String,
+    val kpiScore: Int,          // Weight 50%
+    val competencyScore: Int,   // Weight 30%
+    val attendanceScore: Int,   // Weight 20%
+    val finalScore: Double,
+    val ratingBand: String,
+    val status: String,
+    val reviewerNote: String
+)
+
+enum class PayrollComponentCategory {
+    ALLOWANCE,
+    DEDUCTION
+}
+
+data class DemoSalaryStructure(
+    val id: String,
+    val gradeCode: String,
+    val bandTitleEn: String,
+    val bandTitleLo: String,
+    val linkedPositions: String,
+    val minBaseMlak: Double,
+    val midBaseMlak: Double,
+    val maxBaseMlak: Double,
+    val positionAllowancePct: Double,
+    val statutoryLssEligible: Boolean
+)
+
+data class DemoPayrollComponent(
+    val id: String,
+    val code: String,
+    val nameEn: String,
+    val nameLo: String,
+    val category: PayrollComponentCategory,
+    val calculationRule: String, // e.g. "Fixed 1.2M LAK", "5.5% (Statutory Cap)", "Module 04/05 Sync"
+    val defaultAmountMlak: Double,
+    val taxable: Boolean,
+    val sourceModule: String,
+    val active: Boolean = true
+)
+
+data class DemoPayslipLine(
+    val labelEn: String,
+    val labelLo: String,
+    val amountMlak: Double,
+    val note: String = ""
+)
+
+data class DemoPayslip(
+    val id: String,
+    val slipNumber: String,
+    val period: String, // e.g. "2026-12", "2026-11"
+    val empId: String,
+    val empCode: String,
+    val empNameEn: String,
+    val empNameLo: String,
+    val departmentCode: String,
+    val costCenter: String,
+    val position: String,
+    val gradeCode: String,
+    val bankAccountMasked: String,
+    val baseSalaryMlak: Double,
+    val allowances: List<DemoPayslipLine>,
+    val deductions: List<DemoPayslipLine>,
+    val status: String, // "Calculated", "Pending Approval", "Paid"
+    val qrVerificationHash: String
+) {
+    val totalAllowancesMlak: Double get() = allowances.sumOf { it.amountMlak }
+    val grossPayMlak: Double get() = baseSalaryMlak + totalAllowancesMlak
+    val totalDeductionsMlak: Double get() = deductions.sumOf { it.amountMlak }
+    val netPayMlak: Double get() = (grossPayMlak - totalDeductionsMlak).coerceAtLeast(0.0)
+}
+
+data class DemoBudgetReservation(
+    val id: String,
+    val refCode: String,
+    val budgetLineId: String,
+    val departmentCode: String,
+    val purpose: String,
+    val amountMlak: Double,
+    val status: String, // "Reserved (Locked)", "Committed Actual", "Released"
+    val createdBy: String,
+    val createdAt: String
+)
+
+data class DemoSupplierQuote(
+    val id: String,
+    val prNumber: String,
+    val supplierName: String,
+    val quoteRef: String,
+    val quotedMlak: Double,
+    val deliveryDays: Int,
+    val warrantyMonths: Int,
+    val technicalScore: Int,   // 0..100 (Weight 60%)
+    val commercialScore: Int,  // 0..100 (Weight 40%)
+    val compliancePassed: Boolean = true,
+    val selected: Boolean = false
+) {
+    val weightedScore: Double get() = (technicalScore * 0.60) + (commercialScore * 0.40)
+}
+
+data class DemoPurchaseOrder(
+    val id: String,
+    val poNumber: String,
+    val prNumber: String,
+    val supplierName: String,
+    val departmentCode: String,
+    val title: String,
+    val amountMlak: Double,
+    val budgetLockRef: String,
+    val deliveryDeadline: String,
+    val status: String, // "Pending Approval", "PO Issued", "Goods Received"
+    val goodsReceiptNote: String? = null
+)
+
+data class DemoAssetAssignmentLog(
+    val id: String,
+    val assetTag: String,
+    val assetName: String,
+    val fromCustodian: String,
+    val toCustodian: String,
+    val departmentCode: String,
+    val location: String,
+    val transferDate: String,
+    val status: String, // "Active Custody", "Pending Handover", "Completed"
+    val note: String
+)
+
+data class DemoDepreciationLog(
+    val id: String,
+    val period: String, // e.g. "2026-12", "2026-11"
+    val assetTag: String,
+    val assetName: String,
+    val method: String, // "Straight-Line"
+    val monthlyExpenseMlak: Double,
+    val accumulatedMlak: Double,
+    val closingBookValueMlak: Double,
+    val postedBy: String
+)
+
+data class DemoMeetingRoom(
+    val id: String,
+    val name: String,
+    val floor: String,
+    val capacity: Int,
+    val amenities: List<String>,
+    val requiresExecApproval: Boolean = false,
+    val status: String = "Available"
+)
+
+data class DemoEquipmentResource(
+    val id: String,
+    val code: String,
+    val name: String,
+    val category: String,
+    val totalUnits: Int,
+    val availableUnits: Int,
+    val location: String,
+    val status: String // "Available", "Low Stock", "Checked Out"
+)
+
+data class DemoEquipmentReservation(
+    val id: String,
+    val reservationCode: String,
+    val equipmentCode: String,
+    val equipmentName: String,
+    val bookedBy: String,
+    val departmentCode: String,
+    val dateLabel: String,
+    val timeSlot: String,
+    val linkedRoom: String,
+    val quantity: Int,
+    val status: String // "Reserved", "Checked Out", "Returned"
+)
+
+data class DemoFleetTripBooking(
+    val id: String,
+    val tripCode: String,
+    val vehicleId: String,
+    val plate: String,
+    val vehicleModel: String,
+    val driver: String,
+    val requester: String,
+    val departmentCode: String,
+    val destination: String,
+    val dateLabel: String, // e.g. "2026-12-08"
+    val timeSlot: String,  // e.g. "08:00 – 12:00"
+    val startHour: Int,
+    val endHour: Int,
+    val estimatedKm: Int,
+    val status: String // "Scheduled", "Dispatched", "Completed", "Cancelled"
+)
+
+data class DemoFuelLog(
+    val id: String,
+    val voucherCode: String,
+    val vehicleId: String,
+    val plate: String,
+    val vehicleModel: String,
+    val dateLabel: String,
+    val liters: Double,
+    val costMlak: Double,
+    val odometerKm: Int,
+    val station: String,
+    val fuelType: String,
+    val loggedBy: String
+) {
+    val kipPerLiter: Int
+        get() = if (liters > 0.0) ((costMlak * 1_000_000.0) / liters).toInt() else 0
+}
+
+data class DemoMaintenanceRecord(
+    val id: String,
+    val workOrderCode: String,
+    val vehicleId: String,
+    val plate: String,
+    val vehicleModel: String,
+    val serviceType: String,
+    val scheduledDate: String,
+    val dueOdometerKm: Int,
+    val estimatedCostMlak: Double,
+    val workshop: String,
+    val status: String, // "Scheduled", "In Service", "Completed"
+    val notes: String
+)
+
+data class DemoWorkflowStep(
+    val id: String,
+    val stepOrder: Int,
+    val title: String,
+    val stepType: String, // "Sequential", "Parallel (ALL)", "Parallel (ANY)", "Final PKI Sign"
+    val approverRoles: List<String>,
+    val resolverStrategy: String, // "By Position + Department", "By Role", "Specific User"
+    val slaHours: Int = 24,
+    val allowReturn: Boolean = true,
+    val requireSignature: Boolean = false
+)
+
+data class DemoWorkflowTemplate(
+    val id: String,
+    val code: String,
+    val name: String,
+    val moduleScope: String,
+    val version: Int,
+    val status: String, // "Active", "Draft"
+    val inFlightInstances: Int,
+    val steps: List<DemoWorkflowStep>
+)
+
+data class DemoCorporateAnnouncement(
+    val id: String,
+    val refCode: String,
+    val category: String, // "Executive Directive", "Governance", "HR & Welfare", "IT & Security"
+    val titleEn: String,
+    val titleLo: String,
+    val summaryEn: String,
+    val summaryLo: String,
+    val author: String,
+    val departmentCode: String,
+    val publishedAt: String,
+    val priority: String, // "High", "Normal"
+    val pinned: Boolean = false,
+    val acknowledged: Boolean = false
+)
+
+data class DemoStaffShiftSchedule(
+    val id: String,
+    val empCode: String,
+    val empName: String,
+    val departmentCode: String,
+    val zkDevicePin: String,
+    val shiftName: String, // "Standard Office", "Early Operations", "IT Standby", "Executive Fleet"
+    val timeWindow: String, // e.g. "08:00 – 17:00"
+    val workDays: String,   // e.g. "Mon–Fri", "Mon–Sat"
+    val graceMinutes: Int = 15,
+    val status: String = "Active" // "Active", "Rotation", "On Leave"
+)
+
+data class DemoVendor(
+    val id: String,
+    val vendorCode: String,
+    val name: String,
+    val category: String, // "IT & Infrastructure", "Fleet & Auto", "Office & Facilities", "Advisory & Audit"
+    val taxId: String,
+    val contactPerson: String,
+    val email: String,
+    val phone: String,
+    val complianceScore: Int, // 0..100
+    val activeContractsCount: Int,
+    val status: String // "Preferred", "Approved", "Under Review", "Suspended"
+)
+
+data class DemoTenderNotice(
+    val id: String,
+    val tenderCode: String,
+    val title: String,
+    val linkedPrNumber: String,
+    val departmentCode: String,
+    val procurementMethod: String, // "Open Competitive Bidding", "Selective 3-Bid RFQ", "Direct Contracting"
+    val ceilingMlak: Double,
+    val closingDate: String,
+    val bidsReceived: Int,
+    val techWeightPct: Int = 60,
+    val commercialWeightPct: Int = 40,
+    val stage: String, // "Published", "Sealed Bids Open", "Technical Eval", "Awarded"
+    val awardedVendor: String? = null
+)
+
+data class DemoVendorContract(
+    val id: String,
+    val contractNumber: String,
+    val title: String,
+    val vendorName: String,
+    val departmentCode: String,
+    val linkedRef: String, // Tender or PO reference
+    val valueMlak: Double,
+    val disbursedMlak: Double,
+    val startDate: String,
+    val endDate: String,
+    val renewalNoticeDays: Int,
+    val milestonesCompleted: Int,
+    val totalMilestones: Int,
+    val status: String // "Active", "Expiring Soon", "Pending Sign", "Completed"
+) {
+    val disbursedRatio: Float
+        get() = if (valueMlak > 0.0) (disbursedMlak / valueMlak).toFloat().coerceIn(0f, 1f) else 0f
+}
+
+
+
+
+
+
