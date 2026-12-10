@@ -145,10 +145,14 @@ enum class WireframeRoute(
     FLEET(16, 11, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Fleet Dashboard", "ຄຸ້ມຄອງຍານພາຫະນະ"), "wf_fleet"),
     MEETING_ROOMS(17, 12, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Meeting Room Calendar", "ຈອງຫ້ອງປະຊຸມ"), "wf_meetings"),
     ASSETS(18, 13, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Asset Registry", "ທະບຽນຊັບສິນ"), "wf_assets"),
+    HSE_MANAGEMENT(24, 9, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Health, Safety & Environment (HSE)", "ຄວາມປອດໄພ, ສຸຂະພາບ & ສິ່ງແວດລ້ອມ (HSE)"), "wf_hse"),
+    ESG_SUSTAINABILITY(25, 10, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Energy, Sustainability & ESG", "ພະລັງງານ, ຄວາມຍືນຍົງ & ESG"), "wf_esg"),
     TASKS_PROJECTS(19, 14, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("Tasks & Projects", "ວຽກງານ ແລະ ໂຄງການ"), "wf_tasks"),
     REPORTS(20, 16, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("Reports & Analytics", "ລາຍງານ ແລະ ວິເຄາະ"), "wf_reports"),
     AI_ASSISTANT(21, 17, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("AI Assistant & Quality", "ຜູ້ຊ່ວຍ AI ແລະ ຄຸນນະພາບຂໍ້ມູນ"), "wf_ai"),
     SECURITY_RBAC(22, 18, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Users, RBAC & Audit", "ຜູ້ໃຊ້, ສິດທິ ແລະ ກວດສອບ"), "wf_security"),
+    LEGAL_COMPLIANCE(26, 12, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Legal & Regulatory Compliance", "ກົດໝາຍ & ການປະຕິບັດຕາມລະບຽບ"), "wf_legal"),
+    ENTERPRISE_RISK(27, 13, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Enterprise Risk Management (ERM)", "ບໍລິຫານຄວາມສ່ຽງອົງກອນ (ERM)"), "wf_erm"),
     SYSTEM_ADMIN(23, 19, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("System Administration", "ຕັ້ງຄ່າລະບົບຫຼັກ"), "wf_sysadmin")
 }
 
@@ -817,6 +821,339 @@ data class DemoVendorContract(
     val disbursedRatio: Float
         get() = if (valueMlak > 0.0) (disbursedMlak / valueMlak).toFloat().coerceIn(0f, 1f) else 0f
 }
+
+data class DemoArchivedDocument(
+    val id: String,
+    val archiveCode: String,
+    val docNumber: String,
+    val title: String,
+    val departmentCode: String,
+    val classification: String,
+    val finalVersion: String,
+    val retentionPolicy: String, // "Permanent Charter", "10-Year State Audit", "5-Year Operational"
+    val retentionUntil: String,
+    val archivedDate: String,
+    val archivedBy: String,
+    val sha256Checksum: String,
+    val encryptionStandard: String = "AES-256-GCM + WORM Lock",
+    val legalHold: Boolean = false
+)
+
+data class DemoAssetQrAuditLog(
+    val id: String,
+    val auditCode: String,
+    val assetTag: String,
+    val assetName: String,
+    val departmentCode: String,
+    val verifiedLocation: String,
+    val condition: String, // "Verified OK", "Needs Service", "Relocated", "Missing"
+    val auditedBy: String,
+    val auditedAt: String,
+    val notes: String
+)
+
+data class DemoWarehouseStockItem(
+    val id: String,
+    val skuCode: String,
+    val name: String,
+    val category: String, // "IT Consumables", "Office Supplies", "Fleet Spare Parts", "Safety & Facility"
+    val warehouseBin: String,
+    val unit: String,
+    val quantityOnHand: Int,
+    val reorderPoint: Int,
+    val unitCostMlak: Double,
+    val lastMovementNote: String
+) {
+    val isLowStock: Boolean get() = quantityOnHand <= reorderPoint
+    val totalValueMlak: Double get() = quantityOnHand * unitCostMlak
+}
+
+data class DemoVisitorPass(
+    val id: String,
+    val passCode: String,
+    val visitorName: String,
+    val organization: String,
+    val hostName: String,
+    val departmentCode: String,
+    val purpose: String,
+    val visitWindow: String,
+    val idDocSuffix: String,
+    val qrBadgeToken: String,
+    val status: String // "Pre-Registered", "Checked In", "Checked Out"
+)
+
+data class DemoHotDesk(
+    val id: String,
+    val deskCode: String,
+    val floorZone: String, // "Floor 3 • Finance & Admin", "Floor 4 • Operations & IT", "Floor 5 • Executive Flex"
+    val amenities: List<String>,
+    val status: String, // "Available", "Booked", "Occupied"
+    val bookedBy: String? = null,
+    val timeWindow: String = "08:00 – 17:00"
+)
+
+data class DemoCafeteriaMenuItem(
+    val id: String,
+    val code: String,
+    val nameEn: String,
+    val nameLo: String,
+    val category: String, // "Lao Signatures", "Healthy Bowls", "Coffee & Tea", "Executive Catering"
+    val priceKip: Int,
+    val prepMinutes: Int,
+    val dietaryTag: String,
+    val available: Boolean = true
+)
+
+data class DemoCafeteriaOrder(
+    val id: String,
+    val orderCode: String,
+    val itemName: String,
+    val quantity: Int,
+    val totalKip: Int,
+    val orderedBy: String,
+    val pickupSlot: String,
+    val deliveryTarget: String,
+    val status: String // "Preparing", "Ready for Pickup", "Completed"
+)
+
+data class DemoFleetDriver(
+    val id: String,
+    val driverCode: String,
+    val fullName: String,
+    val phone: String,
+    val licenseClass: String, // "Class B (Passenger)", "Class C (Commercial Van)"
+    val licenseExpiry: String,
+    val assignedPlate: String,
+    val status: String, // "Available", "On Duty", "Off Duty"
+    val tripsCompletedMonth: Int,
+    val rating: Double
+)
+
+data class DemoFleetGpsUnit(
+    val id: String,
+    val vehicleId: String,
+    val plate: String,
+    val vehicleModel: String,
+    val driverName: String,
+    val lat: Double,
+    val lng: Double,
+    val speedKmh: Int,
+    val heading: String, // "NE", "NW", "E", "Parked"
+    val zoneLabel: String,
+    val ignitionOn: Boolean,
+    val geofenceStatus: String, // "Inside Vientiane HQ", "Authorized Route", "Geofence Alert"
+    val lastPingLabel: String,
+    val mapNormX: Float,
+    val mapNormY: Float
+)
+
+data class DemoHseIncident(
+    val id: String,
+    val incidentCode: String,
+    val title: String,
+    val category: String, // "Near Miss", "Workplace Injury", "Environmental Spill", "Electrical / Fire Hazard"
+    val severity: String, // "Critical", "High", "Medium", "Low"
+    val siteLocation: String,
+    val reportedBy: String,
+    val departmentCode: String,
+    val reportedAt: String,
+    val status: String, // "Reported", "Investigating", "Mitigated", "Closed"
+    val correctiveAction: String
+)
+
+data class DemoHseSafetyAudit(
+    val id: String,
+    val auditCode: String,
+    val title: String,
+    val siteLocation: String,
+    val inspector: String,
+    val scheduledDate: String,
+    val scorePct: Int,
+    val openFindings: Int,
+    val checklistItems: List<String>,
+    val status: String // "Scheduled", "In Progress", "Passed", "Action Required"
+)
+
+data class DemoHseComplianceItem(
+    val id: String,
+    val regulationCode: String,
+    val standardName: String,
+    val authority: String,
+    val ownerDept: String,
+    val expiryDate: String,
+    val compliancePct: Int,
+    val status: String // "Compliant", "Expiring Soon", "Non-Compliant"
+)
+
+data class DemoHseEmergencyProtocol(
+    val id: String,
+    val protocolCode: String,
+    val titleEn: String,
+    val titleLo: String,
+    val category: String, // "Fire & Evacuation", "Medical Emergency", "Environmental Spill", "Grid & Storm Alert"
+    val hotlineNumber: String,
+    val assemblyPoint: String,
+    val wardenName: String,
+    val lastDrillDate: String,
+    val drillStatus: String, // "Verified", "Drill Due"
+    val steps: List<String>
+)
+
+data class DemoSmartMeter(
+    val id: String,
+    val meterCode: String,
+    val facilityName: String,
+    val zoneTag: String,
+    val currentKw: Double,
+    val dailyKwh: Double,
+    val solarOffsetPct: Int,
+    val powerFactor: Double,
+    val tariffBand: String, // "Hydro Grid • Off-Peak", "Hydro Grid • Peak", "Solar Hybrid"
+    val status: String, // "Normal", "Peak Load", "Anomaly"
+    val lastSyncLabel: String,
+    val loadHistoryKw: List<Float>
+)
+
+data class DemoCarbonRecord(
+    val id: String,
+    val recordCode: String,
+    val periodLabel: String,
+    val scope: String, // "Scope 1", "Scope 2", "Scope 3"
+    val sourceName: String,
+    val departmentCode: String,
+    val emissionsTco2e: Double,
+    val targetTco2e: Double,
+    val verificationStatus: String // "Verified", "Pending Audit"
+)
+
+data class DemoEnergyAudit(
+    val id: String,
+    val auditCode: String,
+    val title: String,
+    val facilityName: String,
+    val auditor: String,
+    val scheduledDate: String,
+    val efficiencyScorePct: Int,
+    val estimatedSavingsMlak: Double,
+    val recommendedActions: List<String>,
+    val status: String // "Scheduled", "In Review", "Implemented"
+)
+
+data class DemoEsgReportPillar(
+    val id: String,
+    val pillarCode: String, // "E", "S", "G"
+    val titleEn: String,
+    val titleLo: String,
+    val frameworkRef: String,
+    val scorePct: Int,
+    val targetPct: Int,
+    val highlightMetric: String,
+    val reportingStatus: String // "Board Ready", "In Review", "Published"
+)
+
+data class DemoLegalContract(
+    val id: String,
+    val contractCode: String,
+    val title: String,
+    val counterparty: String,
+    val category: String, // "Concession / PPA", "Joint Venture", "Vendor MSA", "Facility Lease"
+    val valueMlak: Double,
+    val ownerDept: String,
+    val effectiveDate: String,
+    val expiryDate: String,
+    val stage: String, // "Drafting", "Legal Review", "Executed", "Renewal Due"
+    val riskLevel: String // "Low", "Medium", "High"
+)
+
+data class DemoRegulatoryFiling(
+    val id: String,
+    val filingCode: String,
+    val title: String,
+    val regulator: String,
+    val filingType: String, // "Statutory Return", "License Renewal", "Tax & Royalty", "Board Disclosure"
+    val dueDate: String,
+    val submittedBy: String,
+    val status: String, // "Filed", "Under Review", "Pending Submission"
+    val referenceHash: String
+)
+
+data class DemoLitigationCase(
+    val id: String,
+    val caseCode: String,
+    val title: String,
+    val counterparty: String,
+    val forum: String,
+    val claimExposureMlak: Double,
+    val leadCounsel: String,
+    val nextHearingDate: String,
+    val status: String, // "Active", "Mediation", "Settled", "Closed"
+    val summaryNote: String
+)
+
+data class DemoChecklistPoint(
+    val id: String,
+    val label: String,
+    val checked: Boolean
+)
+
+data class DemoComplianceChecklist(
+    val id: String,
+    val checklistCode: String,
+    val title: String,
+    val regulationRef: String,
+    val ownerDept: String,
+    val lastAuditDate: String,
+    val items: List<DemoChecklistPoint>
+)
+
+data class DemoEnterpriseRisk(
+    val id: String,
+    val riskCode: String,
+    val title: String,
+    val category: String, // "Financial & FX", "Operational", "Cyber & IT", "Regulatory & ESG"
+    val ownerDept: String,
+    val riskOwner: String,
+    val inherentLikelihood: Int, // 1..5
+    val inherentImpact: Int, // 1..5
+    val residualLikelihood: Int, // 1..5
+    val residualImpact: Int, // 1..5
+    val status: String, // "Open", "Mitigating", "Monitored", "Closed"
+    val treatmentStrategy: String, // "Mitigate", "Transfer", "Accept", "Avoid"
+    val lastReviewed: String
+)
+
+data class DemoRiskMitigationPlan(
+    val id: String,
+    val planCode: String,
+    val linkedRiskCode: String,
+    val title: String,
+    val ownerName: String,
+    val departmentCode: String,
+    val targetDate: String,
+    val progressPct: Int,
+    val budgetMlak: Double,
+    val status: String // "Planned", "In Progress", "Completed"
+)
+
+data class DemoRiskKriMonitor(
+    val id: String,
+    val kriCode: String,
+    val indicatorName: String,
+    val linkedCategory: String,
+    val currentValueLabel: String,
+    val thresholdLabel: String,
+    val status: String, // "Within Appetite", "Warning", "Breach"
+    val trendHistory: List<Float>,
+    val lastCheckedLabel: String
+)
+
+
+
+
+
+
+
+
 
 
 

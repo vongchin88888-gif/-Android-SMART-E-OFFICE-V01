@@ -87,6 +87,10 @@ fun MasterDashboardScreen(
         state.vehicles.size,
         state.meetings.size,
         state.assets.size,
+        state.hseDaysWithoutLti,
+        state.esgRenewableSharePct,
+        state.legalContracts.size,
+        state.enterpriseRisks.size,
         state.tasks.size,
         unreadNotifications,
         pendingAiCount,
@@ -212,6 +216,22 @@ fun MasterDashboardScreen(
                 onOpen = { vm.navigateTo(WireframeRoute.ASSETS) }
             ),
             EnterpriseModuleCardItem(
+                number = 9, code = "HSE", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Health, Safety & Env.", "ຄວາມປອດໄພ & ສິ່ງແວດລ້ອມ"),
+                subtitle = BiText("Incidents, Audits, ISO & Emergency", "ລາຍງານເຫດ, ກວດສອບ & ສຸກເສີນ"),
+                metricBadge = "${state.hseDaysWithoutLti}d LTI-Free",
+                icon = Icons.Filled.HealthAndSafety, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.HSE_MANAGEMENT) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 10, code = "ESG", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Energy & ESG", "ພະລັງງານ & ESG"),
+                subtitle = BiText("Smart Meters, Carbon & GRI Board", "ມິເຕີໄຟຟ້າ, ກາກບອນ & ລາຍງານ ESG"),
+                metricBadge = "${state.esgRenewableSharePct}% Clean",
+                icon = Icons.Filled.EnergySavingsLeaf, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.ESG_SUSTAINABILITY) }
+            ),
+            EnterpriseModuleCardItem(
                 number = 14, code = "M14", category = ModuleCategoryFilter.INTEL_ADMIN,
                 title = BiText("Tasks & Projects", "ວຽກງານ & ໂຄງການ"),
                 subtitle = BiText("Milestones, Timelines & Progress", "ຕິດຕາມໂຄງການ & ຄວາມຄືບໜ້າ"),
@@ -250,6 +270,22 @@ fun MasterDashboardScreen(
                 metricBadge = "${state.auditLogs.size} Events",
                 icon = Icons.Filled.Shield, accentColor = CrimsonAlert,
                 onOpen = { vm.navigateTo(WireframeRoute.SECURITY_RBAC) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 12, code = "LGL", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Legal & Compliance", "ກົດໝາຍ & ລະບຽບການ"),
+                subtitle = BiText("Contracts, Filings, Litigation & Audit", "ສັນຍາ, ເອກະສານລັດ, ຄະດີ & ກວດສອບ"),
+                metricBadge = "${state.legalContracts.size} Contracts",
+                icon = Icons.Filled.Gavel, accentColor = SovereignGold,
+                onOpen = { vm.navigateTo(WireframeRoute.LEGAL_COMPLIANCE) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 13, code = "ERM", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Enterprise Risk", "ບໍລິຫານຄວາມສ່ຽງ (ERM)"),
+                subtitle = BiText("Heat Map, Mitigation, Matrix & KRIs", "ແຜນທີ່ຄວາມສ່ຽງ, ແຜນແກ້ໄຂ & KRI"),
+                metricBadge = "${state.enterpriseRisks.size} Risks",
+                icon = Icons.Filled.GridView, accentColor = CrimsonAlert,
+                onOpen = { vm.navigateTo(WireframeRoute.ENTERPRISE_RISK) }
             ),
             EnterpriseModuleCardItem(
                 number = 19, code = "M19", category = ModuleCategoryFilter.INTEL_ADMIN,

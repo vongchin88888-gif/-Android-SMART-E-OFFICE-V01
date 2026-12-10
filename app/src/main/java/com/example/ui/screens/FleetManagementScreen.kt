@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -23,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,11 +36,13 @@ import com.example.ui.theme.*
 import com.example.viewmodel.SmartOfficeUiState
 import com.example.viewmodel.SmartOfficeViewModel
 
-private enum class FleetTab(val label: BiText) {
-    REGISTRY(BiText("Vehicles", "ລົດ")),
-    TRIPS(BiText("Trips", "ເດີນທາງ")),
-    FUEL(BiText("Fuel", "ນ້ຳມັນ")),
-    MAINTENANCE(BiText("Service", "ສ້ອມແປງ"))
+private enum class FleetTab(val label: BiText, val icon: ImageVector) {
+    REGISTRY(BiText("Vehicles", "ລົດ"), Icons.Filled.DirectionsCar),
+    TRIPS(BiText("Reservations", "ຈອງລົດ"), Icons.Filled.EventAvailable),
+    DISPATCH(BiText("Dispatch", "ຈັດສົ່ງຄົນຂັບ"), Icons.Filled.Badge),
+    GPS(BiText("GPS Track", "ຕິດຕາມ GPS"), Icons.Filled.GpsFixed),
+    MAINTENANCE(BiText("Service", "ສ້ອມແປງ"), Icons.Filled.Build),
+    FUEL(BiText("Fuel", "ນ້ຳມັນ"), Icons.Filled.LocalGasStation)
 }
 
 private data class FleetCalDay(
@@ -59,10 +63,10 @@ private val FLEET_DEPTS = listOf("EXEC", "HR-ADM", "FIN-BDG", "PRC-FLT", "OPS-IT
 private val FLEET_START_HOURS = listOf(8, 9, 10, 11, 13, 14, 15)
 
 /**
- * Module 11 — Fleet & Vehicle Management Screen (Wireframe #16).
- * Features Vehicle Registry, Multi-Day Trip Booking Calendar with overlap lock,
- * Driver Dispatch & Odometer Tracking, Fuel Voucher Logs & Analytics, and
- * Preventive Maintenance Work Order Scheduling.
+ * Module 08 — Fleet & Transportation Management Hub.
+ * Features Official Vehicle Reservation Calendar with overlap lock,
+ * Driver Dispatch & Roster Control, Vientiane GPS Tracking Overview,
+ * Maintenance Work Order Logs, Vehicle Registry, and Fuel Voucher Analytics.
  */
 @Composable
 fun FleetWireframeScreen(
@@ -80,8 +84,19 @@ fun FleetWireframeScreen(
     var showFuelForm by remember { mutableStateOf(false) }
     var showMaintForm by remember { mutableStateOf(false) }
     var maintStatusFilter by remember { mutableStateOf("All") }
+    var driverDutyFilter by remember { mutableStateOf("All") }
+    var gpsStatusFilter by remember { mutableStateOf("All") }
+    var selectedGpsUnitId by remember(state.fleetGpsUnits) {
+        mutableStateOf(state.fleetGpsUnits.firstOrNull()?.id)
+    }
+
+    BackHandler(enabled = activeTab != FleetTab.REGISTRY) {
+        activeTab = FleetTab.REGISTRY
+    }
 
     val availableCount = remember(state.vehicles) { state.vehicles.count { it.status == "Available" } }
+    val onTripCount = remember(state.vehicles) { state.vehicles.count { it.status == "On Trip" } }
+    val availableDriversCount = remember(state.fleetDrivers) { state.fleetDrivers.count { it.status == "Available" } }
     val totalFuelMlak = remember(state.fuelLogs) { state.fuelLogs.sumOf { it.costMlak } }
     val totalFuelLiters = remember(state.fuelLogs) { state.fuelLogs.sumOf { it.liters } }
     val openServiceCount = remember(state.maintenanceRecords) {
@@ -97,6 +112,15 @@ fun FleetWireframeScreen(
     val filteredMaint = remember(state.maintenanceRecords, maintStatusFilter) {
         state.maintenanceRecords.filter { maintStatusFilter == "All" || it.status == maintStatusFilter }
     }
+    val activeDispatchQueue = remember(state.fleetTrips) {
+        state.fleetTrips.filter { it.status != "Completed" }
+    }
+    val filteredDrivers = remember(state.fleetDrivers, driverDutyFilter) {
+        state.fleetDrivers.filter { driverDutyFilter == "All" || it.status == driverDutyFilter }
+    }
+    val filteredGpsUnits = remember(state.fleetGpsUnits, gpsStatusFilter) {
+        state.fleetGpsUnits.filter { gpsStatusFilter == "All" || it.geofenceStatus == gpsStatusFilter }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -107,46 +131,62 @@ fun FleetWireframeScreen(
     ) {
         item { DemoDataBanner(lang = lang, role = state.currentRole) }
 
-        // 1. Sovereign Navy Fleet Operations Command Header
+        // 1. Sovereign Navy Fleet & Transportation Command Header
         item {
             FleetCommandHeaderCard(
                 lang = lang,
                 availableCount = availableCount,
                 totalVehicles = state.vehicles.size,
-                totalFuelMlak = totalFuelMlak,
+                onTripCount = onTripCount,
+                availableDriversCount = availableDriversCount,
+                totalDrivers = state.fleetDrivers.size,
                 openServiceCount = openServiceCount,
                 onBookVehicleClick = {
                     activeTab = FleetTab.TRIPS
                     showBookTripForm = true
                 },
+                onOpenGpsClick = {
+                    activeTab = FleetTab.GPS
+                },
                 onExportPdf = {
-                    vm.triggerReportExport("LHSE Fleet Operations, Fuel & Maintenance Ledger", "PDF")
+                    vm.triggerReportExport("LHSE Fleet Dispatch, GPS Telemetry & Maintenance Ledger", "PDF")
                 }
             )
         }
 
-        // 2. 4-Tab Segmented Navigation
+        // 2. Scrollable 6-Tab Sovereign Navy Navigation Bar
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FleetTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Surface(
                         onClick = { activeTab = tab },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selected) SovereignNavy else Color.Transparent,
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) SovereignNavy else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) SovereignGold.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        ),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("fleet_tab_${tab.name.lowercase()}")
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = null,
+                                tint = if (selected) SovereignGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
                                 text = tab.label.get(lang),
                                 style = MaterialTheme.typography.labelMedium,
@@ -379,6 +419,132 @@ fun FleetWireframeScreen(
                     )
                 }
             }
+
+            // =====================================================================
+            // TAB 5: DRIVER DISPATCH & CHAUFFEUR ROSTER
+            // =====================================================================
+            FleetTab.DISPATCH -> {
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ຄິວຈັດສົ່ງຄົນຂັບ (${activeDispatchQueue.size})" else "Active Driver Dispatch Queue (${activeDispatchQueue.size})",
+                        subtitle = if (lang == AppLanguage.LO) "ມອບໝາຍ ຫຼື ປ່ຽນຄົນຂັບສຳລັບການເດີນທາງທາງການ" else "Assign or reassign official drivers to scheduled and active trips"
+                    )
+                }
+
+                if (activeDispatchQueue.isEmpty()) {
+                    item {
+                        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (lang == AppLanguage.LO) "ບໍ່ມີຄິວລໍຖ້າຈັດສົ່ງຄົນຂັບ" else "No active trips pending driver dispatch.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(activeDispatchQueue, key = { "disp_${it.id}" }) { trip ->
+                        DispatchQueueCard(
+                            trip = trip,
+                            drivers = state.fleetDrivers,
+                            lang = lang,
+                            onAssignDriver = { chosenDriver ->
+                                vm.assignDriverToTrip(trip, chosenDriver)
+                            }
+                        )
+                    }
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeaderRow(
+                            title = if (lang == AppLanguage.LO) "ບັນຊີຄົນຂັບທາງການ LHSE (${filteredDrivers.size})" else "LHSE Official Driver Roster (${filteredDrivers.size})",
+                            subtitle = if (lang == AppLanguage.LO) "ສະຖານະປະຈຳການ, ໃບຂັບຂີ່ ແລະ ລົດທີ່ຮັບຜິດຊອບ" else "Duty status, license class & expiry, and assigned vehicle"
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("All", "Available", "On Duty", "Off Duty").forEach { st ->
+                                FilterChip(
+                                    selected = driverDutyFilter == st,
+                                    onClick = { driverDutyFilter = st },
+                                    label = { Text(if (st == "All" && lang == AppLanguage.LO) "ທັງໝົດ" else st) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("driver_filter_${st.lowercase().replace(" ", "_")}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                items(filteredDrivers, key = { it.id }) { driver ->
+                    FleetDriverRosterCard(
+                        driver = driver,
+                        lang = lang,
+                        onToggleDuty = { nextStatus ->
+                            vm.updateDriverDutyStatus(driver, nextStatus)
+                        }
+                    )
+                }
+            }
+
+            // =====================================================================
+            // TAB 6: GPS TRACKING OVERVIEW & GEOFENCE TELEMETRY
+            // =====================================================================
+            FleetTab.GPS -> {
+                item {
+                    FleetGpsMapOverviewCard(
+                        units = state.fleetGpsUnits,
+                        selectedUnitId = selectedGpsUnitId,
+                        lang = lang,
+                        onSelectUnit = { selectedGpsUnitId = it.id },
+                        onPingAll = { vm.pingFleetGpsTelemetry(null) }
+                    )
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeaderRow(
+                            title = if (lang == AppLanguage.LO) "ລາຍການຕິດຕາມພິກັດ GPS (${filteredGpsUnits.size})" else "Live Vehicle Telemetry (${filteredGpsUnits.size})",
+                            subtitle = if (lang == AppLanguage.LO) "ຄວາມໄວ, ທິດທາງ, ພິກັດ ແລະ ສະຖານະຂອບເຂດ (DEMO)" else "Speed, heading, coordinates & geofence compliance (DEMO)"
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("All", "Authorized Route", "Inside Vientiane HQ", "Geofence Alert").forEach { st ->
+                                FilterChip(
+                                    selected = gpsStatusFilter == st,
+                                    onClick = { gpsStatusFilter = st },
+                                    label = { Text(if (st == "All" && lang == AppLanguage.LO) "ທັງໝົດ" else st) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("gps_filter_${st.lowercase().replace(" ", "_")}")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                items(filteredGpsUnits, key = { it.id }) { unit ->
+                    FleetGpsTelemetryCard(
+                        unit = unit,
+                        isSelected = unit.id == selectedGpsUnitId,
+                        lang = lang,
+                        onSelect = { selectedGpsUnitId = unit.id },
+                        onPingUnit = { vm.pingFleetGpsTelemetry(unit) },
+                        onClearGeofenceAlert = { vm.acknowledgeGpsGeofenceAlert(unit) }
+                    )
+                }
+            }
         }
     }
 }
@@ -388,9 +554,12 @@ private fun FleetCommandHeaderCard(
     lang: AppLanguage,
     availableCount: Int,
     totalVehicles: Int,
-    totalFuelMlak: Double,
+    onTripCount: Int,
+    availableDriversCount: Int,
+    totalDrivers: Int,
     openServiceCount: Int,
     onBookVehicleClick: () -> Unit,
+    onOpenGpsClick: () -> Unit,
     onExportPdf: () -> Unit
 ) {
     Card(
@@ -415,13 +584,13 @@ private fun FleetCommandHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (lang == AppLanguage.LO) "ໂມດູນ 11 • ຄຸ້ມຄອງຍານພາຫະນະ" else "MODULE 11 • FLEET OPERATIONS",
+                        text = if (lang == AppLanguage.LO) "ໂມດູນ 08 • ຍານພາຫະນະ ແລະ ຂົນສົ່ງ" else "MODULE 08 • FLEET & TRANSPORTATION",
                         style = MaterialTheme.typography.labelSmall,
                         color = SovereignGoldBright,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (lang == AppLanguage.LO) "ທະບຽນລົດ, ນ້ຳມັນ & ບຳລຸງຮັກສາ" else "Fleet Dispatch & Service Hub",
+                        text = if (lang == AppLanguage.LO) "ຈອງລົດ, ຈັດສົ່ງຄົນຂັບ, GPS & ບຳລຸງຮັກສາ" else "Fleet & Transportation Hub",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
@@ -448,19 +617,25 @@ private fun FleetCommandHeaderCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FleetKpiTile(
-                    label = if (lang == AppLanguage.LO) "ພ້ອມໃຊ້ງານ" else "Available",
+                    label = if (lang == AppLanguage.LO) "ພ້ອມໃຊ້" else "Available",
                     value = "$availableCount/$totalVehicles",
                     accent = Color(0xFF86EFAC),
                     modifier = Modifier.weight(1f)
                 )
                 FleetKpiTile(
-                    label = if (lang == AppLanguage.LO) "ຄ່ານ້ຳມັນລວມ" else "Fuel Spend",
-                    value = "${"%.2f".format(totalFuelMlak)}M",
+                    label = if (lang == AppLanguage.LO) "ກຳລັງແລ່ນ" else "On Trip",
+                    value = "$onTripCount",
+                    accent = Color(0xFF93C5FD),
+                    modifier = Modifier.weight(1f)
+                )
+                FleetKpiTile(
+                    label = if (lang == AppLanguage.LO) "ຄົນຂັບພ້ອມ" else "Drivers",
+                    value = "$availableDriversCount/$totalDrivers",
                     accent = SovereignGoldBright,
                     modifier = Modifier.weight(1f)
                 )
                 FleetKpiTile(
-                    label = if (lang == AppLanguage.LO) "ຄິວສ້ອມແປງ" else "Open Service",
+                    label = if (lang == AppLanguage.LO) "ສ້ອມແປງ" else "Service",
                     value = "$openServiceCount WO",
                     accent = Color(0xFFFCD34D),
                     modifier = Modifier.weight(1f)
@@ -469,7 +644,7 @@ private fun FleetCommandHeaderCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
                     onClick = onBookVehicleClick,
@@ -485,9 +660,23 @@ private fun FleetCommandHeaderCard(
                     Icon(Icons.Filled.DirectionsCar, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (lang == AppLanguage.LO) "ຈອງຍານພາຫະນະ" else "Book Vehicle",
-                        fontWeight = FontWeight.Bold
+                        text = if (lang == AppLanguage.LO) "ຈອງລົດ" else "Reserve",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+                OutlinedButton(
+                    onClick = onOpenGpsClick,
+                    border = BorderStroke(1.dp, EmeraldOperational.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF86EFAC)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("fleet_open_gps_button")
+                ) {
+                    Icon(Icons.Filled.GpsFixed, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("GPS")
                 }
                 OutlinedButton(
                     onClick = onExportPdf,
@@ -498,7 +687,7 @@ private fun FleetCommandHeaderCard(
                         .testTag("fleet_export_pdf")
                 ) {
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text("PDF")
                 }
             }

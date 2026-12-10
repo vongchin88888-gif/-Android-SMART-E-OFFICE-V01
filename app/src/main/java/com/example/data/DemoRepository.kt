@@ -1513,7 +1513,1230 @@ object DemoRepository {
             status = "Pending Sign"
         )
     )
+
+    val initialArchivedDocuments = listOf(
+        DemoArchivedDocument(
+            id = "arc-1",
+            archiveCode = "ARC-LHSE-2026-001",
+            docNumber = "OUT-LHSE-2025-0412",
+            title = "FY2025 Audited Consolidated Financial Statements & Board Resolution",
+            departmentCode = "FIN-BDG",
+            classification = "Confidential",
+            finalVersion = "v3.0",
+            retentionPolicy = "10-Year State Audit",
+            retentionUntil = "31 Dec 2035",
+            archivedDate = "15 Jan 2026",
+            archivedBy = "Noy Vilayphone (DEMO)",
+            sha256Checksum = "a92f4c18e7b03d55...8c01",
+            legalHold = true
+        ),
+        DemoArchivedDocument(
+            id = "arc-2",
+            archiveCode = "ARC-LHSE-2026-002",
+            docNumber = "INT-LHSE-2025-0189",
+            title = "LHSE Enterprise Corporate Governance & Delegation of Authority Charter",
+            departmentCode = "EXEC",
+            classification = "Restricted",
+            finalVersion = "v2.1",
+            retentionPolicy = "Permanent Charter",
+            retentionUntil = "Permanent (WORM)",
+            archivedDate = "02 Feb 2026",
+            archivedBy = "Dr. Bounmy Sengsavang (DEMO)",
+            sha256Checksum = "c71e80b4f2a69012...3f4e",
+            legalHold = true
+        ),
+        DemoArchivedDocument(
+            id = "arc-3",
+            archiveCode = "ARC-LHSE-2026-003",
+            docNumber = "IN-MOF-2026-0044",
+            title = "Ministry of Finance Directive on State Enterprise Procurement Thresholds",
+            departmentCode = "PRC-FLT",
+            classification = "Restricted",
+            finalVersion = "v1.0",
+            retentionPolicy = "5-Year Operational",
+            retentionUntil = "31 Mar 2031",
+            archivedDate = "28 Mar 2026",
+            archivedBy = "Noy Vilayphone (DEMO)",
+            sha256Checksum = "5d3a79c1b8e240f7...19a2",
+            legalHold = false
+        )
+    )
+
+    val initialAssetQrAudits = listOf(
+        DemoAssetQrAuditLog(
+            id = "qra-1",
+            auditCode = "AUD-QR-2026-081",
+            assetTag = "LHSE-AST-0101",
+            assetName = "Dell PowerEdge R750 Enterprise Server",
+            departmentCode = "OPS-IT",
+            verifiedLocation = "LHSE HQ Server Room (Floor 4)",
+            condition = "Verified OK",
+            auditedBy = "Thongkham Douangmala (DEMO)",
+            auditedAt = "08 Dec 2026 • 10:15",
+            notes = "QR seal intact, rack serial matched registry"
+        ),
+        DemoAssetQrAuditLog(
+            id = "qra-2",
+            auditCode = "AUD-QR-2026-082",
+            assetTag = "LHSE-AST-0205",
+            assetName = "ZKTeco K50 Biometric Lobby Terminal",
+            departmentCode = "HR-ADM",
+            verifiedLocation = "Main Lobby Entrance (Floor 1)",
+            condition = "Needs Service",
+            auditedBy = "Souksavanh Phommachanh (DEMO)",
+            auditedAt = "08 Dec 2026 • 14:30",
+            notes = "QR verified; firmware & ADMS port discovery scheduled"
+        ),
+        DemoAssetQrAuditLog(
+            id = "qra-3",
+            auditCode = "AUD-QR-2026-083",
+            assetTag = "LHSE-AST-0412",
+            assetName = "Polycom Studio Boardroom Video System",
+            departmentCode = "EXEC",
+            verifiedLocation = "Boardroom Mekong (Floor 5)",
+            condition = "Verified OK",
+            auditedBy = "Thongkham Douangmala (DEMO)",
+            auditedAt = "09 Dec 2026 • 09:05",
+            notes = "Boardroom physical audit passed"
+        )
+    )
+
+    val initialWarehouseStock = listOf(
+        DemoWarehouseStockItem(
+            id = "wh-1",
+            skuCode = "SKU-IT-001",
+            name = "HP LaserJet Enterprise Toner Cartridge (89A)",
+            category = "IT Consumables",
+            warehouseBin = "HQ-WH-A02",
+            unit = "Cartridge",
+            quantityOnHand = 6,
+            reorderPoint = 8,
+            unitCostMlak = 1.45,
+            lastMovementNote = "Issued 2 units to FIN-BDG (07 Dec)"
+        ),
+        DemoWarehouseStockItem(
+            id = "wh-2",
+            skuCode = "SKU-OFF-014",
+            name = "Double-A A4 Copy Paper (80gsm, 5-Ream Box)",
+            category = "Office Supplies",
+            warehouseBin = "HQ-WH-B01",
+            unit = "Box",
+            quantityOnHand = 42,
+            reorderPoint = 15,
+            unitCostMlak = 0.42,
+            lastMovementNote = "Restocked 30 boxes via PO-2026-0094"
+        ),
+        DemoWarehouseStockItem(
+            id = "wh-3",
+            skuCode = "SKU-FLT-008",
+            name = "Toyota Fortuner / HiAce Synthetic Oil Filter Kit",
+            category = "Fleet Spare Parts",
+            warehouseBin = "FLT-DEPOT-C04",
+            unit = "Kit",
+            quantityOnHand = 4,
+            reorderPoint = 5,
+            unitCostMlak = 0.85,
+            lastMovementNote = "Issued 2 kits for Fleet PM Service"
+        ),
+        DemoWarehouseStockItem(
+            id = "wh-4",
+            skuCode = "SKU-IT-019",
+            name = "Cat6A Shielded Patch Cord (5m) & SFP+ Transceiver",
+            category = "IT Consumables",
+            warehouseBin = "HQ-WH-A05",
+            unit = "Pack",
+            quantityOnHand = 18,
+            reorderPoint = 10,
+            unitCostMlak = 0.65,
+            lastMovementNote = "Received 10 packs for Floor 4 rack"
+        ),
+        DemoWarehouseStockItem(
+            id = "wh-5",
+            skuCode = "SKU-SAF-003",
+            name = "ABC Dry Powder Fire Extinguisher Refill (6kg)",
+            category = "Safety & Facility",
+            warehouseBin = "HQ-WH-D01",
+            unit = "Cylinder",
+            quantityOnHand = 3,
+            reorderPoint = 4,
+            unitCostMlak = 0.95,
+            lastMovementNote = "Annual HQ safety compliance check"
+        )
+    )
+
+    val initialVisitorPasses = listOf(
+        DemoVisitorPass(
+            id = "vis-1", passCode = "VIS-2026-401",
+            visitorName = "Mr. Phonesavanh Lattanavong",
+            organization = "Ministry of Finance (State Enterprise Dept)",
+            hostName = "Dr. Bounmy Sengsavang",
+            departmentCode = "EXEC",
+            purpose = "Q4 Consolidated Budget Review Briefing",
+            visitWindow = "09 Dec • 09:30 – 11:30",
+            idDocSuffix = "ID-•••8841",
+            qrBadgeToken = "QR-VIS-401A",
+            status = "Checked In"
+        ),
+        DemoVisitorPass(
+            id = "vis-2", passCode = "VIS-2026-402",
+            visitorName = "Ms. Somsri Phanthavong",
+            organization = "Lao Tech Systems Co., Ltd",
+            hostName = "Souksavanh Phommachanh",
+            departmentCode = "OPS-IT",
+            purpose = "ZKTeco K50 Protocol Discovery & Rack Inspection",
+            visitWindow = "09 Dec • 13:30 – 16:00",
+            idDocSuffix = "ID-•••3190",
+            qrBadgeToken = "QR-VIS-402B",
+            status = "Pre-Registered"
+        ),
+        DemoVisitorPass(
+            id = "vis-3", passCode = "VIS-2026-398",
+            visitorName = "Mr. Anoulack Keobounpha",
+            organization = "State Audit Organization (SAO)",
+            hostName = "Sengdao Keomany",
+            departmentCode = "FIN-BDG",
+            purpose = "Annual Asset & Depreciation Audit Entrance Meeting",
+            visitWindow = "09 Dec • 08:30 – 10:00",
+            idDocSuffix = "ID-•••7724",
+            qrBadgeToken = "QR-VIS-398C",
+            status = "Checked Out"
+        )
+    )
+
+    val initialHotDesks = listOf(
+        DemoHotDesk(
+            id = "dsk-1", deskCode = "F4-IT-01",
+            floorZone = "Floor 4 • Operations & IT",
+            amenities = listOf("Dual 27\" 4K", "USB-C 90W Dock", "Ergonomic Chair"),
+            status = "Available",
+            bookedBy = null
+        ),
+        DemoHotDesk(
+            id = "dsk-2", deskCode = "F4-IT-04",
+            floorZone = "Floor 4 • Operations & IT",
+            amenities = listOf("Standing Desk", "Ultrawide 34\"", "Quiet Zone"),
+            status = "Booked",
+            bookedBy = "Khamla Vongphachanh",
+            timeWindow = "08:30 – 17:00"
+        ),
+        DemoHotDesk(
+            id = "dsk-3", deskCode = "F3-FIN-02",
+            floorZone = "Floor 3 • Finance & Admin",
+            amenities = listOf("27\" Display", "Privacy Screen", "Power Strip"),
+            status = "Available",
+            bookedBy = null
+        ),
+        DemoHotDesk(
+            id = "dsk-4", deskCode = "F3-FIN-07",
+            floorZone = "Floor 3 • Finance & Admin",
+            amenities = listOf("Quiet Focus Pod", "Acoustic Panel", "USB-C Dock"),
+            status = "Occupied",
+            bookedBy = "Vanhxay Luangpraseuth",
+            timeWindow = "09:00 – 16:30"
+        ),
+        DemoHotDesk(
+            id = "dsk-5", deskCode = "F5-EX-03",
+            floorZone = "Floor 5 • Executive Flex",
+            amenities = listOf("Executive Lounge Desk", "4K Display", "Mekong View"),
+            status = "Available",
+            bookedBy = null
+        )
+    )
+
+    val initialCafeteriaMenu = listOf(
+        DemoCafeteriaMenuItem(
+            id = "caf-1", code = "MENU-01",
+            nameEn = "Khao Piak Sen (Lao Chicken Noodle Soup)",
+            nameLo = "ເຂົ້າປຽກເສັ້ນໄກ່ລາດ",
+            category = "Lao Signatures",
+            priceKip = 45000,
+            prepMinutes = 10,
+            dietaryTag = "Chef Special"
+        ),
+        DemoCafeteriaMenuItem(
+            id = "caf-2", code = "MENU-02",
+            nameEn = "Grilled Mekong Fish & Sticky Rice Set",
+            nameLo = "ປີ້ງປານ້ຳຂອງ + ເຂົ້າໜຽວ",
+            category = "Lao Signatures",
+            priceKip = 65000,
+            prepMinutes = 15,
+            dietaryTag = "High Protein"
+        ),
+        DemoCafeteriaMenuItem(
+            id = "caf-3", code = "MENU-03",
+            nameEn = "Bolaven Organic Quinoa & Herb Salad Bowl",
+            nameLo = "ສະຫຼັດຄວີນົວຜັກອໍແກນິກພູພຽງບໍລະເວນ",
+            category = "Healthy Bowls",
+            priceKip = 55000,
+            prepMinutes = 8,
+            dietaryTag = "Low Cal • Vegan"
+        ),
+        DemoCafeteriaMenuItem(
+            id = "caf-4", code = "MENU-04",
+            nameEn = "Iced Bolaven Arabica Espresso Latte",
+            nameLo = "ກາເຟລາເຕ້ເຢັນ (ພູພຽງບໍລະເວນ)",
+            category = "Coffee & Tea",
+            priceKip = 32000,
+            prepMinutes = 5,
+            dietaryTag = "Single Origin"
+        ),
+        DemoCafeteriaMenuItem(
+            id = "caf-5", code = "MENU-05",
+            nameEn = "Boardroom VIP Refreshment & Fruit Platter (6 Pax)",
+            nameLo = "ຊຸດອາຫານວ່າງ ແລະ ໝາກໄມ້ຫ້ອງປະຊຸມ (6 ທ່ານ)",
+            category = "Executive Catering",
+            priceKip = 240000,
+            prepMinutes = 25,
+            dietaryTag = "Room Delivery"
+        )
+    )
+
+    val initialCafeteriaOrders = listOf(
+        DemoCafeteriaOrder(
+            id = "ord-1", orderCode = "CAF-2026-812",
+            itemName = "Iced Bolaven Arabica Espresso Latte",
+            quantity = 2,
+            totalKip = 64000,
+            orderedBy = "Dr. Bounmy Sengsavang",
+            pickupSlot = "11:30",
+            deliveryTarget = "Boardroom Mekong (Floor 5)",
+            status = "Ready for Pickup"
+        ),
+        DemoCafeteriaOrder(
+            id = "ord-2", orderCode = "CAF-2026-815",
+            itemName = "Khao Piak Sen (Lao Chicken Noodle Soup)",
+            quantity = 1,
+            totalKip = 45000,
+            orderedBy = "Chanthala Sisouvong",
+            pickupSlot = "12:00",
+            deliveryTarget = "Cafeteria Counter B",
+            status = "Preparing"
+        )
+    )
+
+    val initialFleetDrivers = listOf(
+        DemoFleetDriver(
+            id = "drv-1",
+            driverCode = "DRV-014",
+            fullName = "Somchai Xayavong",
+            phone = "+856 20 5541 2810",
+            licenseClass = "Class B • VIP Protocol",
+            licenseExpiry = "2028-04-15",
+            assignedPlate = "ກກ 4820 (DEMO)",
+            status = "On Duty",
+            tripsCompletedMonth = 19,
+            rating = 4.9
+        ),
+        DemoFleetDriver(
+            id = "drv-2",
+            driverCode = "DRV-019",
+            fullName = "Bounthan Keo",
+            phone = "+856 20 5582 9034",
+            licenseClass = "Class C • Delegation Van",
+            licenseExpiry = "2027-11-30",
+            assignedPlate = "ກຂ 9104 (DEMO)",
+            status = "Available",
+            tripsCompletedMonth = 14,
+            rating = 4.8
+        ),
+        DemoFleetDriver(
+            id = "drv-3",
+            driverCode = "DRV-023",
+            fullName = "Vilayphone S.",
+            phone = "+856 20 5219 4412",
+            licenseClass = "Class B • Executive Sedan",
+            licenseExpiry = "2028-08-22",
+            assignedPlate = "ກງ 7731 (DEMO)",
+            status = "Available",
+            tripsCompletedMonth = 16,
+            rating = 4.9
+        ),
+        DemoFleetDriver(
+            id = "drv-4",
+            driverCode = "DRV-028",
+            fullName = "Khamphanh P.",
+            phone = "+856 20 5490 7721",
+            licenseClass = "Class C • 4x4 Field Utility",
+            licenseExpiry = "2027-05-10",
+            assignedPlate = "ກຄ 2219 (DEMO)",
+            status = "Off Duty",
+            tripsCompletedMonth = 11,
+            rating = 4.7
+        )
+    )
+
+    val initialFleetGpsUnits = listOf(
+        DemoFleetGpsUnit(
+            id = "gps-1",
+            vehicleId = "v-1",
+            plate = "ກກ 4820 (DEMO)",
+            vehicleModel = "Toyota Fortuner 4WD",
+            driverName = "Somchai Xayavong",
+            lat = 17.9759,
+            lng = 102.6348,
+            speedKmh = 42,
+            heading = "NE • 054°",
+            zoneLabel = "That Luang Blvd • Ministry Corridor",
+            ignitionOn = true,
+            geofenceStatus = "Authorized Route",
+            lastPingLabel = "12 sec ago (DEMO)",
+            mapNormX = 0.72f,
+            mapNormY = 0.28f
+        ),
+        DemoFleetGpsUnit(
+            id = "gps-2",
+            vehicleId = "v-2",
+            plate = "ກຂ 9104 (DEMO)",
+            vehicleModel = "Toyota HiAce Executive Van",
+            driverName = "Bounthan Keo",
+            lat = 17.9667,
+            lng = 102.6131,
+            speedKmh = 0,
+            heading = "Parked",
+            zoneLabel = "LHSE HQ Motor Pool Bay B2",
+            ignitionOn = false,
+            geofenceStatus = "Inside Vientiane HQ",
+            lastPingLabel = "1 min ago (DEMO)",
+            mapNormX = 0.48f,
+            mapNormY = 0.52f
+        ),
+        DemoFleetGpsUnit(
+            id = "gps-3",
+            vehicleId = "v-3",
+            plate = "ກຄ 2219 (DEMO)",
+            vehicleModel = "Ford Ranger 4x4 Pickup",
+            driverName = "Khamphanh P.",
+            lat = 17.9894,
+            lng = 102.5821,
+            speedKmh = 14,
+            heading = "NW • 312°",
+            zoneLabel = "Sikhottabong Authorized Workshop Test",
+            ignitionOn = true,
+            geofenceStatus = "Geofence Alert",
+            lastPingLabel = "45 sec ago (DEMO)",
+            mapNormX = 0.22f,
+            mapNormY = 0.26f
+        ),
+        DemoFleetGpsUnit(
+            id = "gps-4",
+            vehicleId = "v-4",
+            plate = "ກງ 7731 (DEMO)",
+            vehicleModel = "Toyota Camry Hybrid",
+            driverName = "Vilayphone S.",
+            lat = 17.9672,
+            lng = 102.6140,
+            speedKmh = 0,
+            heading = "Parked",
+            zoneLabel = "LHSE HQ Executive Porch A1",
+            ignitionOn = false,
+            geofenceStatus = "Inside Vientiane HQ",
+            lastPingLabel = "2 min ago (DEMO)",
+            mapNormX = 0.54f,
+            mapNormY = 0.56f
+        )
+    )
+
+    val initialHseIncidents = listOf(
+        DemoHseIncident(
+            id = "hse-inc-1",
+            incidentCode = "INC-2026-0142",
+            title = "Switchgear Room B Thermal Overload Warning",
+            category = "Electrical / Fire Hazard",
+            severity = "High",
+            siteLocation = "LHSE HQ Basement Utility Wing",
+            reportedBy = "Souksavanh Phommachanh",
+            departmentCode = "OPS-IT",
+            reportedAt = "2026-12-09 09:15",
+            status = "Investigating",
+            correctiveAction = "Isolated feeder breaker #3; infrared thermography inspection scheduled with facility engineers."
+        ),
+        DemoHseIncident(
+            id = "hse-inc-2",
+            incidentCode = "INC-2026-0139",
+            title = "Diesel Containment Drip at Generator Refuel Pad",
+            category = "Environmental Spill",
+            severity = "Medium",
+            siteLocation = "LHSE Backup Power Yard, Vientiane",
+            reportedBy = "Somchai Xayavong",
+            departmentCode = "PRC-FLT",
+            reportedAt = "2026-12-08 14:40",
+            status = "Mitigated",
+            correctiveAction = "Absorbent booms deployed within 10 mins; secondary bund valve replaced and soil swab cleared."
+        ),
+        DemoHseIncident(
+            id = "hse-inc-3",
+            incidentCode = "INC-2026-0135",
+            title = "Wet Marble Corridor Slip Near North Elevator",
+            category = "Near Miss",
+            severity = "Low",
+            siteLocation = "LHSE HQ Floor 3 Lobby",
+            reportedBy = "Chanthala Sisouvong",
+            departmentCode = "HR-ADM",
+            reportedAt = "2026-12-07 10:20",
+            status = "Closed",
+            correctiveAction = "Anti-slip mat installed and housekeeping wet-floor signage protocol reinforced."
+        ),
+        DemoHseIncident(
+            id = "hse-inc-4",
+            incidentCode = "INC-2026-0144",
+            title = "Missing Fall-Arrest Harness During Roof HVAC Check",
+            category = "Near Miss",
+            severity = "Critical",
+            siteLocation = "LHSE Tower Rooftop Mechanical Deck",
+            reportedBy = "Phouthone Inthavong",
+            departmentCode = "OPS-IT",
+            reportedAt = "2026-12-09 11:05",
+            status = "Reported",
+            correctiveAction = "Work immediately halted under Stop-Work Authority; contractor safety briefing mandatory before resume."
+        )
+    )
+
+    val initialHseAudits = listOf(
+        DemoHseSafetyAudit(
+            id = "hse-aud-1",
+            auditCode = "AUD-HSE-2026-Q4A",
+            title = "Q4 Fire Suppression & Emergency Exit Audit",
+            siteLocation = "LHSE Headquarters Tower (Floors 1–6)",
+            inspector = "Eng. Khamla Vongxay (HSE Lead)",
+            scheduledDate = "2026-12-08",
+            scorePct = 94,
+            openFindings = 1,
+            checklistItems = listOf(
+                "CO2 & ABC extinguishers pressure verified (42/42 units)",
+                "Emergency exit signage & backup battery tested",
+                "Stairwell B door closer tension adjustment logged"
+            ),
+            status = "Passed"
+        ),
+        DemoHseSafetyAudit(
+            id = "hse-aud-2",
+            auditCode = "AUD-HSE-2026-Q4B",
+            title = "Electrical Substation & Backup Generator Inspection",
+            siteLocation = "LHSE Vientiane Utility Compound",
+            inspector = "Souksavanh Phommachanh",
+            scheduledDate = "2026-12-10",
+            scorePct = 78,
+            openFindings = 3,
+            checklistItems = listOf(
+                "Arc-flash PPE kit & insulated gloves inventory",
+                "Lockout/Tagout (LOTO) register reconciliation",
+                "Diesel bund spill-kit restock required"
+            ),
+            status = "Action Required"
+        ),
+        DemoHseSafetyAudit(
+            id = "hse-aud-3",
+            auditCode = "AUD-HSE-2026-Q4C",
+            title = "Subsidiary Field Fleet & First-Aid Readiness Check",
+            siteLocation = "LHSE Motor Pool & Dispatch Bay",
+            inspector = "Phouthone Inthavong",
+            scheduledDate = "2026-12-11",
+            scorePct = 88,
+            openFindings = 1,
+            checklistItems = listOf(
+                "In-vehicle fire extinguishers & reflective triangles",
+                "First-aid kit expiry audit across 4 official vehicles",
+                "Driver fatigue & defensive driving log check"
+            ),
+            status = "In Progress"
+        ),
+        DemoHseSafetyAudit(
+            id = "hse-aud-4",
+            auditCode = "AUD-HSE-2026-Q4D",
+            title = "Office Ergonomics, Indoor Air & Drinking Water Audit",
+            siteLocation = "LHSE HQ Floors 3–5 & Cafeteria",
+            inspector = "Chanthala Sisouvong",
+            scheduledDate = "2026-12-15",
+            scorePct = 91,
+            openFindings = 0,
+            checklistItems = listOf(
+                "HVAC particulate filter & CO2 sensor calibration",
+                "Cafeteria hygiene & cold-chain log verification",
+                "Workstation ergonomic assessment checklist"
+            ),
+            status = "Scheduled"
+        )
+    )
+
+    val initialHseCompliance = listOf(
+        DemoHseComplianceItem(
+            id = "hse-cmp-1",
+            regulationCode = "ISO-45001-LHSE",
+            standardName = "ISO 45001:2018 Occupational Health & Safety",
+            authority = "International Cert. / LHSE Board",
+            ownerDept = "HR-ADM",
+            expiryDate = "2027-08-30",
+            compliancePct = 96,
+            status = "Compliant"
+        ),
+        DemoHseComplianceItem(
+            id = "hse-cmp-2",
+            regulationCode = "MONRE-EIA-2026",
+            standardName = "Environmental Management & Waste Disposal Permit",
+            authority = "MoNRE Lao PDR",
+            ownerDept = "OPS-IT",
+            expiryDate = "2026-12-28",
+            compliancePct = 82,
+            status = "Expiring Soon"
+        ),
+        DemoHseComplianceItem(
+            id = "hse-cmp-3",
+            regulationCode = "MOLSW-OSH-114",
+            standardName = "Lao Labour Law Occupational Safety Certificate",
+            authority = "Ministry of Labour & Social Welfare",
+            ownerDept = "HR-ADM",
+            expiryDate = "2027-06-15",
+            compliancePct = 98,
+            status = "Compliant"
+        ),
+        DemoHseComplianceItem(
+            id = "hse-cmp-4",
+            regulationCode = "FIRE-VTE-2026-09",
+            standardName = "Vientiane Fire Department High-Rise Clearance",
+            authority = "Vientiane Fire Prevention Dept",
+            ownerDept = "PRC-FLT",
+            expiryDate = "2026-12-18",
+            compliancePct = 68,
+            status = "Non-Compliant"
+        )
+    )
+
+    val initialHseProtocols = listOf(
+        DemoHseEmergencyProtocol(
+            id = "hse-pro-1",
+            protocolCode = "ERP-01",
+            titleEn = "HQ Fire Alarm & Full Tower Evacuation",
+            titleLo = "ແຜນສຸກເສີນອັກຄີໄພ ແລະ ອົບພະຍົບອາຄານສຳນັກງານ",
+            category = "Fire & Evacuation",
+            hotlineNumber = "1190 (Fire) • Ext. 911",
+            assemblyPoint = "North Flagpole Courtyard (Zone A)",
+            wardenName = "Eng. Khamla Vongxay",
+            lastDrillDate = "2026-10-14",
+            drillStatus = "Verified",
+            steps = listOf(
+                "Activate nearest manual call point & alert LHSE Security Desk (Ext. 911).",
+                "Do NOT use elevators — escort staff & visitors via Stairwells A & B.",
+                "Floor Wardens sweep restrooms & meeting rooms and close fire doors.",
+                "Complete digital headcount at North Flagpole Courtyard within 4 minutes."
+            )
+        ),
+        DemoHseEmergencyProtocol(
+            id = "hse-pro-2",
+            protocolCode = "ERP-02",
+            titleEn = "Workplace Medical & Cardiac Emergency",
+            titleLo = "ແຜນຊ່ວຍເຫຼືອສຸກເສີນທາງການແພດ ແລະ ປະຖົມພະຍາບານ",
+            category = "Medical Emergency",
+            hotlineNumber = "1195 (EMS) • Mittaphab Hosp.",
+            assemblyPoint = "Ground Floor First-Aid Bay",
+            wardenName = "Chanthala Sisouvong",
+            lastDrillDate = "2026-11-05",
+            drillStatus = "Verified",
+            steps = listOf(
+                "Call 1195 Ambulance & notify Ground Floor First-Aid Responder immediately.",
+                "Retrieve wall-mounted AED unit from Floor 1 or Floor 5 elevator lobby.",
+                "Clear access lane at Main Porch for ambulance arrival & escort paramedics.",
+                "Log incident in Module 09 HSE Registry & notify HR Welfare Officer."
+            )
+        ),
+        DemoHseEmergencyProtocol(
+            id = "hse-pro-3",
+            protocolCode = "ERP-03",
+            titleEn = "Fuel / Transformer Oil Environmental Spill Containment",
+            titleLo = "ແຜນຄວບຄຸມການຮົ່ວໄຫຼຂອງນ້ຳມັນ ແລະ ສານເຄມີ",
+            category = "Environmental Spill",
+            hotlineNumber = "LHSE HSE Command • +856 21 214900",
+            assemblyPoint = "Utility Yard Upwind Perimeter (Zone C)",
+            wardenName = "Phouthone Inthavong",
+            lastDrillDate = "2026-07-22",
+            drillStatus = "Drill Due",
+            steps = listOf(
+                "Isolate source valve & eliminate all ignition sources within 15 meters.",
+                "Deploy yellow hydrocarbon absorbent booms around storm-drain grates.",
+                "Don chemical-resistant nitrile gloves, goggles & spill PPE from Yellow Locker.",
+                "Notify MoNRE liaison & log hazardous waste manifest before disposal."
+            )
+        ),
+        DemoHseEmergencyProtocol(
+            id = "hse-pro-4",
+            protocolCode = "ERP-04",
+            titleEn = "Monsoon Flood, Grid Outage & Severe Storm Protocol",
+            titleLo = "ແຜນຮັບມືພາຍຸຝົນ, ນ້ຳຖ້ວມ ແລະ ໄຟຟ້າດັບສຸກເສີນ",
+            category = "Grid & Storm Alert",
+            hotlineNumber = "EDL 1199 • LHSE Ops Desk",
+            assemblyPoint = "Floor 2 Elevated Command Lounge",
+            wardenName = "Souksavanh Phommachanh",
+            lastDrillDate = "2026-09-18",
+            drillStatus = "Drill Due",
+            steps = listOf(
+                "Verify automatic transfer switch (ATS) & backup diesel generator runtime.",
+                "Relocate basement archive boxes & mobile fleet vehicles to elevated lot.",
+                "Broadcast SMS/App advisory to all subsidiary teams & remote staff.",
+                "Inspect server room UPS & groundwater sump pumps every 30 minutes."
+            )
+        )
+    )
+
+    val initialSmartMeters = listOf(
+        DemoSmartMeter(
+            id = "mtr-1",
+            meterCode = "SM-VTE-HQ01",
+            facilityName = "LHSE Headquarters Tower (Main Chiller & Floors 1–6)",
+            zoneTag = "HQ Tower",
+            currentKw = 142.6,
+            dailyKwh = 1840.0,
+            solarOffsetPct = 34,
+            powerFactor = 0.96,
+            tariffBand = "Solar Hybrid",
+            status = "Normal",
+            lastSyncLabel = "15 sec ago (DEMO)",
+            loadHistoryKw = listOf(74f, 88f, 126f, 148f, 152f, 142.6f, 134f, 118f)
+        ),
+        DemoSmartMeter(
+            id = "mtr-2",
+            meterCode = "SM-VTE-DC02",
+            facilityName = "Tier-III Enterprise Data Center & UPS Vault",
+            zoneTag = "Data Center",
+            currentKw = 68.4,
+            dailyKwh = 1592.0,
+            solarOffsetPct = 18,
+            powerFactor = 0.98,
+            tariffBand = "Hydro Grid • Peak",
+            status = "Peak Load",
+            lastSyncLabel = "10 sec ago (DEMO)",
+            loadHistoryKw = listOf(62f, 64f, 65f, 67f, 69f, 68.4f, 67.5f, 66f)
+        ),
+        DemoSmartMeter(
+            id = "mtr-3",
+            meterCode = "SM-VTE-EV03",
+            facilityName = "LHSE Fleet Motor Pool & EV Charging Bay",
+            zoneTag = "Motor Pool",
+            currentKw = 29.8,
+            dailyKwh = 312.5,
+            solarOffsetPct = 62,
+            powerFactor = 0.94,
+            tariffBand = "Solar Hybrid",
+            status = "Normal",
+            lastSyncLabel = "30 sec ago (DEMO)",
+            loadHistoryKw = listOf(12f, 18f, 24f, 36f, 34f, 29.8f, 22f, 16f)
+        ),
+        DemoSmartMeter(
+            id = "mtr-4",
+            meterCode = "SM-VTE-UT04",
+            facilityName = "Backup Generator & Utility Pumping Annex",
+            zoneTag = "Utility Wing",
+            currentKw = 46.2,
+            dailyKwh = 524.0,
+            solarOffsetPct = 8,
+            powerFactor = 0.83,
+            tariffBand = "Hydro Grid • Peak",
+            status = "Anomaly",
+            lastSyncLabel = "25 sec ago (DEMO)",
+            loadHistoryKw = listOf(18f, 20f, 22f, 25f, 41f, 46.2f, 44f, 38f)
+        )
+    )
+
+    val initialCarbonRecords = listOf(
+        DemoCarbonRecord(
+            id = "co2-1",
+            recordCode = "CO2-2026-Q401",
+            periodLabel = "Q4 2026",
+            scope = "Scope 1",
+            sourceName = "Official Fleet Diesel & Backup Generator Fuel",
+            departmentCode = "PRC-FLT",
+            emissionsTco2e = 48.6,
+            targetTco2e = 45.0,
+            verificationStatus = "Verified"
+        ),
+        DemoCarbonRecord(
+            id = "co2-2",
+            recordCode = "CO2-2026-Q402",
+            periodLabel = "Q4 2026",
+            scope = "Scope 2",
+            sourceName = "Purchased EDL Hydro Grid Electricity (LHSE HQ)",
+            departmentCode = "OPS-IT",
+            emissionsTco2e = 19.4,
+            targetTco2e = 24.0,
+            verificationStatus = "Verified"
+        ),
+        DemoCarbonRecord(
+            id = "co2-3",
+            recordCode = "CO2-2026-Q403",
+            periodLabel = "Q4 2026",
+            scope = "Scope 3",
+            sourceName = "Executive Air Travel, Supply Chain & Waste Logistics",
+            departmentCode = "EXEC",
+            emissionsTco2e = 31.2,
+            targetTco2e = 30.0,
+            verificationStatus = "Pending Audit"
+        ),
+        DemoCarbonRecord(
+            id = "co2-4",
+            recordCode = "CO2-2026-Q404",
+            periodLabel = "Q4 2026",
+            scope = "Scope 1",
+            sourceName = "Chiller HVAC Refrigerant Maintenance Top-Up",
+            departmentCode = "HR-ADM",
+            emissionsTco2e = 6.8,
+            targetTco2e = 8.0,
+            verificationStatus = "Pending Audit"
+        )
+    )
+
+    val initialEnergyAudits = listOf(
+        DemoEnergyAudit(
+            id = "eaud-1",
+            auditCode = "EAUD-2026-101",
+            title = "HQ Tower HVAC Variable Frequency Drive (VFD) Retrofit",
+            facilityName = "LHSE Headquarters Tower (Floors 1–6)",
+            auditor = "Eng. Khamla Vongxay (Energy Lead)",
+            scheduledDate = "2026-12-06",
+            efficiencyScorePct = 91,
+            estimatedSavingsMlak = 42.5,
+            recommendedActions = listOf(
+                "Tune chiller setpoint to 24.5°C during afternoon peak",
+                "Install smart occupancy dimmers in Floors 3–5 corridors",
+                "Clean rooftop solar PV arrays (+7% yield recovery)"
+            ),
+            status = "Implemented"
+        ),
+        DemoEnergyAudit(
+            id = "eaud-2",
+            auditCode = "EAUD-2026-102",
+            title = "Data Center Hot-Aisle Containment & PUE Optimization",
+            facilityName = "Tier-III Enterprise Data Center",
+            auditor = "Souksavanh Phommachanh",
+            scheduledDate = "2026-12-10",
+            efficiencyScorePct = 82,
+            estimatedSavingsMlak = 34.0,
+            recommendedActions = listOf(
+                "Seal blanking panels across Server Racks B1–B6",
+                "Consolidate legacy 2019 host servers to reduce idle draw",
+                "Target PUE reduction from 1.62 to 1.45"
+            ),
+            status = "In Review"
+        ),
+        DemoEnergyAudit(
+            id = "eaud-3",
+            auditCode = "EAUD-2026-103",
+            title = "Utility Annex Power Factor Capacitor Bank Upgrade",
+            facilityName = "Backup Generator & Utility Wing",
+            auditor = "Phouthone Inthavong",
+            scheduledDate = "2026-12-14",
+            efficiencyScorePct = 71,
+            estimatedSavingsMlak = 28.4,
+            recommendedActions = listOf(
+                "Correct lagging 0.83 power factor to ≥ 0.95 to avoid EDL penalty",
+                "Replace 36 fluorescent fixtures with smart LED motion tubes",
+                "Schedule pump cycles during off-peak hydro tariff window"
+            ),
+            status = "Scheduled"
+        )
+    )
+
+    val initialEsgPillars = listOf(
+        DemoEsgReportPillar(
+            id = "esg-e",
+            pillarCode = "E",
+            titleEn = "Environmental Stewardship & Clean Energy",
+            titleLo = "ສິ່ງແວດລ້ອມ ແລະ ພະລັງງານສະອາດ (E)",
+            frameworkRef = "GRI 302 / 305 • ASEAN Taxonomy",
+            scorePct = 88,
+            targetPct = 90,
+            highlightMetric = "84% Hydro + Solar Mix • -12.4% YoY Carbon Intensity",
+            reportingStatus = "Board Ready"
+        ),
+        DemoEsgReportPillar(
+            id = "esg-s",
+            pillarCode = "S",
+            titleEn = "Social Responsibility, Safety & Workforce",
+            titleLo = "ສັງຄົມ, ຄວາມປອດໄພ ແລະ ບຸກຄະລາກອນ (S)",
+            frameworkRef = "GRI 403 / 405 • ISO 45001",
+            scorePct = 92,
+            targetPct = 90,
+            highlightMetric = "148 LTI-Free Days • 44% Women in Leadership",
+            reportingStatus = "Published"
+        ),
+        DemoEsgReportPillar(
+            id = "esg-g",
+            pillarCode = "G",
+            titleEn = "Sovereign Governance, Ethics & Audit Transparency",
+            titleLo = "ທຳມະພິບານ, ຈັນຍາບັນ ແລະ ຄວາມໂປ່ງໃສ (G)",
+            frameworkRef = "GRI 205 • State Enterprise Charter",
+            scorePct = 95,
+            targetPct = 92,
+            highlightMetric = "100% Immutable Audit Trail • 11-Role RBAC Controls",
+            reportingStatus = "Board Ready"
+        )
+    )
+
+    val initialLegalContracts = listOf(
+        DemoLegalContract(
+            id = "lgl-ctr-1",
+            contractCode = "LGL-CTR-2026-081",
+            title = "Nam Ngum Hydropower Subsidiary Power Purchase Addendum",
+            counterparty = "EDL-Generation Public Company",
+            category = "Concession / PPA",
+            valueMlak = 18500.0,
+            ownerDept = "EXEC",
+            effectiveDate = "2026-01-15",
+            expiryDate = "2031-01-14",
+            stage = "Executed",
+            riskLevel = "Low"
+        ),
+        DemoLegalContract(
+            id = "lgl-ctr-2",
+            contractCode = "LGL-CTR-2026-094",
+            title = "Enterprise Cloud & Biometric Infrastructure Master Agreement",
+            counterparty = "Lao Telecom Infrastructure JV",
+            category = "Vendor MSA",
+            valueMlak = 2450.0,
+            ownerDept = "OPS-IT",
+            effectiveDate = "2026-12-15",
+            expiryDate = "2028-12-14",
+            stage = "Legal Review",
+            riskLevel = "Medium"
+        ),
+        DemoLegalContract(
+            id = "lgl-ctr-3",
+            contractCode = "LGL-CTR-2024-042",
+            title = "Vientiane Logistics Park Regional Warehouse Lease",
+            counterparty = "Vientiane Industrial Estate Authority",
+            category = "Facility Lease",
+            valueMlak = 960.0,
+            ownerDept = "PRC-FLT",
+            effectiveDate = "2024-01-01",
+            expiryDate = "2026-12-31",
+            stage = "Renewal Due",
+            riskLevel = "High"
+        ),
+        DemoLegalContract(
+            id = "lgl-ctr-4",
+            contractCode = "LGL-CTR-2026-099",
+            title = "Cross-Border Green Bond Advisory & Underwriting Mandate",
+            counterparty = "Mekong Sovereign Capital Partners",
+            category = "Joint Venture",
+            valueMlak = 4200.0,
+            ownerDept = "FIN-BDG",
+            effectiveDate = "2027-01-05",
+            expiryDate = "2029-01-04",
+            stage = "Drafting",
+            riskLevel = "Medium"
+        )
+    )
+
+    val initialRegulatoryFilings = listOf(
+        DemoRegulatoryFiling(
+            id = "reg-fil-1",
+            filingCode = "FIL-MOF-2026-Q4",
+            title = "Q4 State Enterprise Holding Consolidated Financial & Dividend Return",
+            regulator = "Ministry of Finance (MoF)",
+            filingType = "Statutory Return",
+            dueDate = "2026-12-20",
+            submittedBy = "Sengdao Keomany",
+            status = "Pending Submission",
+            referenceHash = "PENDING-SIGN-OFF"
+        ),
+        DemoRegulatoryFiling(
+            id = "reg-fil-2",
+            filingCode = "FIL-MOIC-2026-112",
+            title = "Annual Enterprise Registration Certificate & Charter Update",
+            regulator = "MoIC Enterprise Registry",
+            filingType = "License Renewal",
+            dueDate = "2026-12-15",
+            submittedBy = "Dr. Bounmy Sengsavang",
+            status = "Under Review",
+            referenceHash = "SHA256-8F4A-91C2"
+        ),
+        DemoRegulatoryFiling(
+            id = "reg-fil-3",
+            filingCode = "FIL-BOL-2026-088",
+            title = "Foreign Currency Debt & Cross-Border Remittance Compliance Pack",
+            regulator = "Bank of the Lao PDR (BOL)",
+            filingType = "Board Disclosure",
+            dueDate = "2026-11-30",
+            submittedBy = "Sengdao Keomany",
+            status = "Filed",
+            referenceHash = "SHA256-3D7E-44B1"
+        ),
+        DemoRegulatoryFiling(
+            id = "reg-fil-4",
+            filingCode = "FIL-TAX-2026-Q3",
+            title = "Subsidiary Royalty, VAT & Withholding Tax Reconciliation",
+            regulator = "Lao Tax Department",
+            filingType = "Tax & Royalty",
+            dueDate = "2026-11-25",
+            submittedBy = "Thongkham Douangmala",
+            status = "Filed",
+            referenceHash = "SHA256-A910-7C2F"
+        )
+    )
+
+    val initialLitigationCases = listOf(
+        DemoLitigationCase(
+            id = "lit-1",
+            caseCode = "CASE-VTE-2026-014",
+            title = "Subcontractor Delay Penalty & Milestone Claim (Substation Phase 2)",
+            counterparty = "Xayaboury Civil Works Co., Ltd.",
+            forum = "Lao Center for Economic Dispute Resolution",
+            claimExposureMlak = 640.0,
+            leadCounsel = "Atty. Vilayvanh Phommasone",
+            nextHearingDate = "2026-12-22",
+            status = "Mediation",
+            summaryNote = "Independent engineering assessment supports LHSE liquidated damages counter-claim; settlement draft under review."
+        ),
+        DemoLitigationCase(
+            id = "lit-2",
+            caseCode = "CASE-VTE-2026-019",
+            title = "Commercial Land Boundary Easement Dispute — Savannakhet Depot",
+            counterparty = "Adjacent Industrial Plot Lessee",
+            forum = "Vientiane People's Commercial Court",
+            claimExposureMlak = 310.0,
+            leadCounsel = "Atty. Khamphouy S.",
+            nextHearingDate = "2027-01-12",
+            status = "Active",
+            summaryNote = "Cadastral survey map certified by provincial land office submitted as Exhibit A."
+        ),
+        DemoLitigationCase(
+            id = "lit-3",
+            caseCode = "CASE-VTE-2025-072",
+            title = "Legacy Fleet Maintenance Warranty Reimbursement Claim",
+            counterparty = "Vientiane Commercial Motors",
+            forum = "Administrative Arbitration Panel",
+            claimExposureMlak = 85.0,
+            leadCounsel = "Atty. Vilayvanh Phommasone",
+            nextHearingDate = "Closed • 2026-10-18",
+            status = "Settled",
+            summaryNote = "Full 85M LAK credit memo recovered and credited to LHSE Fleet Maintenance ledger."
+        )
+    )
+
+    val initialComplianceChecklists = listOf(
+        DemoComplianceChecklist(
+            id = "chk-1",
+            checklistCode = "CHK-SOE-2026-01",
+            title = "Lao State Enterprise Governance & Anti-Corruption Audit",
+            regulationRef = "State Enterprise Law No. 58/NA • Anti-Corruption Law",
+            ownerDept = "EXEC",
+            lastAuditDate = "2026-12-08",
+            items = listOf(
+                DemoChecklistPoint("p1", "Board conflict-of-interest declarations signed for FY2026", true),
+                DemoChecklistPoint("p2", "Procurement tenders > 50M LAK have 3-quote competitive bids", true),
+                DemoChecklistPoint("p3", "Immutable RBAC audit logs archived for Q4 statutory inspection", true),
+                DemoChecklistPoint("p4", "Quarterly subsidiary dividend remittance report filed with MoF", false)
+            )
+        ),
+        DemoComplianceChecklist(
+            id = "chk-2",
+            checklistCode = "CHK-DATA-2026-02",
+            title = "Lao Electronic Data Protection & Cybersecurity Controls",
+            regulationRef = "Law on Electronic Data Protection No. 25/NA",
+            ownerDept = "OPS-IT",
+            lastAuditDate = "2026-12-06",
+            items = listOf(
+                DemoChecklistPoint("p5", "Payroll & employee PII encrypted at rest (AES-256) & TLS 1.3", true),
+                DemoChecklistPoint("p6", "Multi-Factor Authentication (MFA) enforced for Executive & Admin roles", true),
+                DemoChecklistPoint("p7", "Annual penetration test & disaster recovery failover certified", false)
+            )
+        ),
+        DemoComplianceChecklist(
+            id = "chk-3",
+            checklistCode = "CHK-LAB-2026-03",
+            title = "Lao Labour Law & Social Security Compliance Checklist",
+            regulationRef = "Labour Law No. 43/NA • LSSO Directive",
+            ownerDept = "HR-ADM",
+            lastAuditDate = "2026-12-04",
+            items = listOf(
+                DemoChecklistPoint("p8", "All permanent staff enrolled in Lao Social Security (5.5%/6.0%)", true),
+                DemoChecklistPoint("p9", "Overtime hours capped within statutory monthly thresholds", true),
+                DemoChecklistPoint("p10", "Updated bilingual employment contracts archived in E-Registry", true)
+            )
+        )
+    )
+
+    val initialEnterpriseRisks = listOf(
+        DemoEnterpriseRisk(
+            id = "erm-1",
+            riskCode = "ERM-2026-001",
+            title = "LAK Foreign Exchange Volatility on Cross-Border Debt Service",
+            category = "Financial & FX",
+            ownerDept = "FIN-BDG",
+            riskOwner = "Sengdao Keomany",
+            inherentLikelihood = 5,
+            inherentImpact = 5,
+            residualLikelihood = 4,
+            residualImpact = 4,
+            status = "Mitigating",
+            treatmentStrategy = "Mitigate",
+            lastReviewed = "2026-12-09"
+        ),
+        DemoEnterpriseRisk(
+            id = "erm-2",
+            riskCode = "ERM-2026-002",
+            title = "Dry-Season Hydropower Reservoir Hydrology Shortfall",
+            category = "Operational",
+            ownerDept = "EXEC",
+            riskOwner = "Dr. Bounmy Sengsavang",
+            inherentLikelihood = 4,
+            inherentImpact = 5,
+            residualLikelihood = 3,
+            residualImpact = 4,
+            status = "Monitored",
+            treatmentStrategy = "Transfer",
+            lastReviewed = "2026-12-08"
+        ),
+        DemoEnterpriseRisk(
+            id = "erm-3",
+            riskCode = "ERM-2026-003",
+            title = "Ransomware & Credential Compromise on ERP / Payroll Cluster",
+            category = "Cyber & IT",
+            ownerDept = "OPS-IT",
+            riskOwner = "Souksavanh Phommachanh",
+            inherentLikelihood = 4,
+            inherentImpact = 5,
+            residualLikelihood = 2,
+            residualImpact = 4,
+            status = "Mitigating",
+            treatmentStrategy = "Mitigate",
+            lastReviewed = "2026-12-09"
+        ),
+        DemoEnterpriseRisk(
+            id = "erm-4",
+            riskCode = "ERM-2026-004",
+            title = "Delayed Statutory Dividend & Environmental Permit Renewal",
+            category = "Regulatory & ESG",
+            ownerDept = "HR-ADM",
+            riskOwner = "Thongkham Douangmala",
+            inherentLikelihood = 3,
+            inherentImpact = 4,
+            residualLikelihood = 2,
+            residualImpact = 3,
+            status = "Open",
+            treatmentStrategy = "Avoid",
+            lastReviewed = "2026-12-07"
+        ),
+        DemoEnterpriseRisk(
+            id = "erm-5",
+            riskCode = "ERM-2026-005",
+            title = "Single-Source Critical Substation Spare Parts Disruption",
+            category = "Operational",
+            ownerDept = "PRC-FLT",
+            riskOwner = "Phouthone Inthavong",
+            inherentLikelihood = 4,
+            inherentImpact = 4,
+            residualLikelihood = 3,
+            residualImpact = 3,
+            status = "Mitigating",
+            treatmentStrategy = "Mitigate",
+            lastReviewed = "2026-12-06"
+        )
+    )
+
+    val initialRiskMitigationPlans = listOf(
+        DemoRiskMitigationPlan(
+            id = "mit-1",
+            planCode = "MIT-2026-11",
+            linkedRiskCode = "ERM-2026-001",
+            title = "Execute USD/THB Natural Revenue Hedge & BOL Reserve Buffer",
+            ownerName = "Sengdao Keomany",
+            departmentCode = "FIN-BDG",
+            targetDate = "2026-12-30",
+            progressPct = 75,
+            budgetMlak = 420.0,
+            status = "In Progress"
+        ),
+        DemoRiskMitigationPlan(
+            id = "mit-2",
+            planCode = "MIT-2026-12",
+            linkedRiskCode = "ERM-2026-003",
+            title = "Deploy Immutable Off-Site Backups & Hardware MFA Keys",
+            ownerName = "Souksavanh Phommachanh",
+            departmentCode = "OPS-IT",
+            targetDate = "2026-12-20",
+            progressPct = 85,
+            budgetMlak = 185.0,
+            status = "In Progress"
+        ),
+        DemoRiskMitigationPlan(
+            id = "mit-3",
+            planCode = "MIT-2026-13",
+            linkedRiskCode = "ERM-2026-005",
+            title = "Pre-Qualify 3 ASEAN Secondary Transformer & Switchgear Vendors",
+            ownerName = "Phouthone Inthavong",
+            departmentCode = "PRC-FLT",
+            targetDate = "2027-01-15",
+            progressPct = 40,
+            budgetMlak = 95.0,
+            status = "Planned"
+        ),
+        DemoRiskMitigationPlan(
+            id = "mit-4",
+            planCode = "MIT-2026-14",
+            linkedRiskCode = "ERM-2026-002",
+            title = "Parametric Weather & Generation Continuity Insurance Renewal",
+            ownerName = "Dr. Bounmy Sengsavang",
+            departmentCode = "EXEC",
+            targetDate = "2026-12-01",
+            progressPct = 100,
+            budgetMlak = 610.0,
+            status = "Completed"
+        )
+    )
+
+    val initialRiskKriMonitors = listOf(
+        DemoRiskKriMonitor(
+            id = "kri-1",
+            kriCode = "KRI-FX-01",
+            indicatorName = "Unhedged Foreign Currency Debt Ratio",
+            linkedCategory = "Financial & FX",
+            currentValueLabel = "34.2%",
+            thresholdLabel = "Cap ≤ 30.0%",
+            status = "Breach",
+            trendHistory = listOf(26f, 27.5f, 29f, 31f, 32.8f, 34.2f),
+            lastCheckedLabel = "5 min ago (DEMO)"
+        ),
+        DemoRiskKriMonitor(
+            id = "kri-2",
+            kriCode = "KRI-OPS-02",
+            indicatorName = "Nam Ngum Reservoir Active Storage Index",
+            linkedCategory = "Operational",
+            currentValueLabel = "72.4%",
+            thresholdLabel = "Min ≥ 70.0%",
+            status = "Warning",
+            trendHistory = listOf(81f, 79f, 77f, 75f, 73.5f, 72.4f),
+            lastCheckedLabel = "12 min ago (DEMO)"
+        ),
+        DemoRiskKriMonitor(
+            id = "kri-3",
+            kriCode = "KRI-CYB-03",
+            indicatorName = "Critical Unpatched CVEs & Blocked Intrusion Rate",
+            linkedCategory = "Cyber & IT",
+            currentValueLabel = "0 CVEs • 99.8%",
+            thresholdLabel = "Target 0 Crit",
+            status = "Within Appetite",
+            trendHistory = listOf(3f, 2f, 1f, 1f, 0f, 0f),
+            lastCheckedLabel = "2 min ago (DEMO)"
+        ),
+        DemoRiskKriMonitor(
+            id = "kri-4",
+            kriCode = "KRI-REG-04",
+            indicatorName = "On-Time Ministry & Statutory Filing Compliance",
+            linkedCategory = "Regulatory & ESG",
+            currentValueLabel = "94.0%",
+            thresholdLabel = "Target ≥ 95.0%",
+            status = "Warning",
+            trendHistory = listOf(91f, 92f, 93f, 93f, 94f, 94f),
+            lastCheckedLabel = "18 min ago (DEMO)"
+        )
+    )
 }
+
+
+
+
+
+
+
+
 
 
 

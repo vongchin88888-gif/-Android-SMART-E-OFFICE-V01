@@ -407,10 +407,14 @@ private fun MainWorkspaceScaffold(
                     WireframeRoute.FLEET -> FleetWireframeScreen(state, vm)
                     WireframeRoute.MEETING_ROOMS -> MeetingRoomsWireframeScreen(state, vm)
                     WireframeRoute.ASSETS -> AssetRegistryWireframeScreen(state, vm)
+                    WireframeRoute.HSE_MANAGEMENT -> HseManagementWireframeScreen(state, vm)
+                    WireframeRoute.ESG_SUSTAINABILITY -> EsgSustainabilityWireframeScreen(state, vm)
                     WireframeRoute.TASKS_PROJECTS -> TasksProjectsWireframeScreen(state, vm)
                     WireframeRoute.REPORTS -> ReportsWireframeScreen(state, vm)
                     WireframeRoute.AI_ASSISTANT -> AiAssistantWireframeScreen(state, vm)
                     WireframeRoute.SECURITY_RBAC -> SecurityRbacWireframeScreen(state, vm)
+                    WireframeRoute.LEGAL_COMPLIANCE -> LegalComplianceWireframeScreen(state, vm)
+                    WireframeRoute.ENTERPRISE_RISK -> EnterpriseRiskWireframeScreen(state, vm)
                     WireframeRoute.SYSTEM_ADMIN -> SystemAdminWireframeScreen(state, vm)
                 }
             }

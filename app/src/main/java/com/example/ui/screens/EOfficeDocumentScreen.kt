@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -41,16 +42,21 @@ import com.example.viewmodel.SmartOfficeUiState
 import com.example.viewmodel.SmartOfficeViewModel
 import kotlin.math.abs
 
-private enum class EOfficeTab(val label: BiText) {
-    REGISTRY(BiText("Registry", "ທະບຽນ")),
-    QR_VERIFY(BiText("QR Verify", "ກວດ QR")),
-    SIGNATURE_QUEUE(BiText("E-Sign Queue", "ລໍຖ້າເຊັນ"))
+private enum class EOfficeTab(
+    val label: BiText,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    REGISTRY(BiText("Repository", "ຄັງເອກະສານ"), Icons.Filled.FolderShared),
+    SIGNATURE_QUEUE(BiText("Digital Sign", "ລາຍເຊັນ"), Icons.Filled.Draw),
+    VERSION_CONTROL(BiText("Versions", "ເວີຊັ່ນ"), Icons.Filled.History),
+    ARCHIVE_VAULT(BiText("Archive", "ຈັດເກັບຖາວອນ"), Icons.Filled.Inventory2),
+    QR_VERIFY(BiText("QR Verify", "ກວດ QR"), Icons.Filled.QrCode2)
 }
 
 /**
- * Module 07 — E-Office & Document Management Registry Screen (Wireframe #10).
- * Supports Incoming, Outgoing, and Internal documents with auto-numbering,
- * classification filters, interactive QR & SHA-256 verification, and E-Signature queue.
+ * Enterprise Document Management & E-Registry Screen (Wireframe #10).
+ * Supports Document Repository & E-Registry, Electronic & PKI Digital Signatures,
+ * Version Control Revision Ledger, Secure WORM Archiving Vault, and QR Verification.
  */
 @Composable
 fun EOfficeRegistryWireframeScreen(
@@ -64,15 +70,25 @@ fun EOfficeRegistryWireframeScreen(
     var classFilter by remember { mutableStateOf("All") }
     var showRegisterForm by remember { mutableStateOf(false) }
 
+    // Version Control & Secure Archive UI state
+    var selectedVersionDocId by remember(state.documents) {
+        mutableStateOf(state.documents.firstOrNull()?.id ?: "")
+    }
+    var archivePolicyFilter by remember { mutableStateOf("All") }
+    var showArchiveComposer by remember { mutableStateOf(false) }
+
     // QR Verification interactive state
     var qrInput by remember { mutableStateOf(state.documents.firstOrNull()?.qrHash ?: "QR-LHSE-8F4A-91C2") }
     var qrEvaluatedToken by remember { mutableStateOf<String?>(null) }
     var qrMatchedDoc by remember { mutableStateOf<DemoDocument?>(null) }
 
-    val incomingCount = remember(state.documents) { state.documents.count { it.direction == "Incoming" } }
-    val outgoingCount = remember(state.documents) { state.documents.count { it.direction == "Outgoing" } }
-    val internalCount = remember(state.documents) { state.documents.count { it.direction == "Internal" } }
+    BackHandler(enabled = activeTab != EOfficeTab.REGISTRY) {
+        activeTab = EOfficeTab.REGISTRY
+    }
+
+    val totalRevisions = remember(state.documents) { state.documents.sumOf { it.versionNotes.size } }
     val signedCount = remember(state.documents) { state.documents.count { it.status.contains("Signed", ignoreCase = true) } }
+    val archivedCount = state.archivedDocuments.size
 
     val filteredDocs = remember(state.documents, searchQuery, dirFilter, classFilter) {
         val q = searchQuery.trim()
@@ -88,7 +104,21 @@ fun EOfficeRegistryWireframeScreen(
     }
 
     val pendingSignDocs = remember(state.documents) {
-        state.documents.filter { !it.status.contains("Signed", ignoreCase = true) }
+        state.documents.filter { !it.status.contains("Signed", ignoreCase = true) && !it.status.contains("Archived", ignoreCase = true) }
+    }
+
+    val archiveEligibleDocs = remember(state.documents) {
+        state.documents.filter { !it.status.contains("Archived", ignoreCase = true) }
+    }
+
+    val filteredArchives = remember(state.archivedDocuments, archivePolicyFilter) {
+        state.archivedDocuments.filter { item ->
+            when (archivePolicyFilter) {
+                "All" -> true
+                "Legal Hold" -> item.legalHold
+                else -> item.retentionPolicy == archivePolicyFilter
+            }
+        }
     }
 
     LazyColumn(
@@ -100,14 +130,14 @@ fun EOfficeRegistryWireframeScreen(
     ) {
         item { DemoDataBanner(lang = lang, role = state.currentRole) }
 
-        // E-Office Command Summary Banner
+        // Enterprise Document & E-Registry Command Summary Banner
         item {
             EOfficeHeaderBanner(
                 lang = lang,
-                incomingCount = incomingCount,
-                outgoingCount = outgoingCount,
-                internalCount = internalCount,
+                activeDocsCount = state.documents.size,
                 signedCount = signedCount,
+                revisionsCount = totalRevisions,
+                archivedCount = archivedCount,
                 onRegisterClick = {
                     activeTab = EOfficeTab.REGISTRY
                     showRegisterForm = !showRegisterForm
@@ -116,22 +146,46 @@ fun EOfficeRegistryWireframeScreen(
             )
         }
 
-        // 3-Tab Switcher
+        // Scrollable 5-Tab Sovereign Pill Switcher
         item {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                EOfficeTab.entries.forEachIndexed { idx, tab ->
-                    SegmentedButton(
-                        selected = activeTab == tab,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EOfficeTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    Surface(
                         onClick = { activeTab = tab },
-                        shape = SegmentedButtonDefaults.itemShape(idx, EOfficeTab.entries.size),
-                        modifier = Modifier.testTag("eoffice_tab_${tab.name.lowercase()}")
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) SovereignNavy else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, if (selected) SovereignGold else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("eoffice_tab_${tab.name.lowercase()}")
                     ) {
-                        Text(
-                            text = tab.label.get(lang),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label.get(lang),
+                                tint = if (selected) SovereignGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = tab.label.get(lang),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -310,6 +364,75 @@ fun EOfficeRegistryWireframeScreen(
                             }
                         )
                     }
+                }
+            }
+
+            EOfficeTab.VERSION_CONTROL -> {
+                item {
+                    DocumentVersionControlSection(
+                        lang = lang,
+                        docs = state.documents,
+                        selectedDocId = selectedVersionDocId,
+                        onSelectDoc = { selectedVersionDocId = it },
+                        onCommitVersion = { doc, note -> vm.bumpDocumentVersion(doc, note) },
+                        onOpenSignature = { doc -> vm.openDocumentDetail(doc.id) }
+                    )
+                }
+            }
+
+            EOfficeTab.ARCHIVE_VAULT -> {
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ຄັງຈັດເກັບຖາວອນ (WORM Archive Vault)" else "Secure WORM Archive Vault",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "${state.archivedDocuments.size} ລາຍການ • AES-256-GCM • ຄວບຄຸມອາຍຸການເກັບຮັກສາ & Legal Hold"
+                        else
+                            "${state.archivedDocuments.size} sealed records • AES-256-GCM • Retention & Legal Hold",
+                        actionLabel = if (showArchiveComposer) (if (lang == AppLanguage.LO) "ປິດ" else "Close") else (if (lang == AppLanguage.LO) "+ ຈັດເກັບ" else "+ Seal Doc"),
+                        onActionClick = { showArchiveComposer = !showArchiveComposer },
+                        actionTag = "archive_toggle_composer_btn"
+                    )
+                }
+
+                item {
+                    AnimatedVisibility(visible = showArchiveComposer) {
+                        ArchiveDocumentToVaultComposer(
+                            lang = lang,
+                            eligibleDocs = archiveEligibleDocs,
+                            onCancel = { showArchiveComposer = false },
+                            onSeal = { doc, policy, hold ->
+                                vm.archiveDocumentToVault(doc, policy, hold)
+                                showArchiveComposer = false
+                            }
+                        )
+                    }
+                }
+
+                item {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        listOf("All", "Permanent Charter", "10-Year State Audit", "5-Year Operational", "Legal Hold").forEach { pol ->
+                            FilterChip(
+                                selected = archivePolicyFilter == pol,
+                                onClick = { archivePolicyFilter = pol },
+                                label = { Text(pol, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("archive_filter_${pol.lowercase().replace(" ", "_")}")
+                            )
+                        }
+                    }
+                }
+
+                items(filteredArchives, key = { it.id }) { arc ->
+                    ArchivedVaultRecordCard(
+                        item = arc,
+                        lang = lang,
+                        onVerifyIntegrity = { vm.verifyArchiveIntegrity(arc) },
+                        onToggleLegalHold = { vm.toggleArchiveLegalHold(arc) }
+                    )
                 }
             }
         }
@@ -765,10 +888,10 @@ fun DocumentSignatureWireframeScreen(
 @Composable
 private fun EOfficeHeaderBanner(
     lang: AppLanguage,
-    incomingCount: Int,
-    outgoingCount: Int,
-    internalCount: Int,
+    activeDocsCount: Int,
     signedCount: Int,
+    revisionsCount: Int,
+    archivedCount: Int,
     onRegisterClick: () -> Unit,
     onQrQuickClick: () -> Unit
 ) {
@@ -791,26 +914,27 @@ private fun EOfficeHeaderBanner(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (lang == AppLanguage.LO) "ຫ້ອງການດິຈິຕອນ E-Office (Module 07)" else "E-Office & Document Vault",
+                            text = if (lang == AppLanguage.LO) "ຄຸ້ມຄອງເອກະສານ ແລະ ທະບຽນດິຈິຕອນ LHSE" else "Enterprise Document & E-Registry Vault",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Auto-Numbering • Electronic & PKI Sign • QR Seal Verification",
+                            text = "Repository • Digital Signatures • Version Control • WORM Archive",
                             style = MaterialTheme.typography.labelSmall,
                             color = SovereignGoldBright
                         )
                     }
-                    StatusBadge(text = "$signedCount Signed", toneColor = Color(0xFF34D399))
+                    StatusBadge(text = "$archivedCount Vault", toneColor = Color(0xFF34D399))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    EOfficeStatChip("Incoming", "$incomingCount", SapphireInfo, Modifier.weight(1f))
-                    EOfficeStatChip("Outgoing", "$outgoingCount", SovereignGoldBright, Modifier.weight(1f))
-                    EOfficeStatChip("Internal", "$internalCount", Color(0xFF34D399), Modifier.weight(1f))
+                    EOfficeStatChip(if (lang == AppLanguage.LO) "ເອກະສານ" else "Docs", "$activeDocsCount", SapphireInfo, Modifier.weight(1f))
+                    EOfficeStatChip(if (lang == AppLanguage.LO) "ເຊັນແລ້ວ" else "Signed", "$signedCount", Color(0xFF34D399), Modifier.weight(1f))
+                    EOfficeStatChip(if (lang == AppLanguage.LO) "ເວີຊັ່ນ" else "Revisions", "$revisionsCount", SovereignGoldBright, Modifier.weight(1f))
+                    EOfficeStatChip(if (lang == AppLanguage.LO) "ຄັງຖາວອນ" else "Archived", "$archivedCount", AmberWarning, Modifier.weight(1f))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

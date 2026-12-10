@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -37,10 +38,15 @@ import com.example.viewmodel.SmartOfficeUiState
 import com.example.viewmodel.SmartOfficeViewModel
 import kotlin.math.roundToInt
 
-private enum class AssetTab(val label: BiText) {
-    REGISTRY(BiText("Registry", "ທະບຽນຊັບສິນ")),
-    CUSTODY(BiText("Custody", "ການມອບໝາຍ")),
-    DEPRECIATION(BiText("Depreciation", "ຄ່າຫຼຸ້ຍຫ້ຽນ"))
+private enum class AssetTab(
+    val label: BiText,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    REGISTRY(BiText("Registry", "ທະບຽນຊັບສິນ"), Icons.Filled.Inventory),
+    DEPRECIATION(BiText("Depreciation", "ຄ່າຫຼຸ້ຍຫ້ຽນ"), Icons.Filled.TrendingDown),
+    QR_AUDIT(BiText("QR Audit", "ກວດສອບ QR"), Icons.Filled.QrCodeScanner),
+    WAREHOUSE(BiText("Warehouse", "ສາງພັດສະດຸ"), Icons.Filled.Warehouse),
+    CUSTODY(BiText("Custody", "ການມອບໝາຍ"), Icons.Filled.SwapHoriz)
 }
 
 private val ASSET_CATEGORIES = listOf(
@@ -86,6 +92,24 @@ fun AssetRegistryWireframeScreen(
         mutableStateOf(state.assets.firstOrNull()?.id ?: "as-1")
     }
     var selectedDepPeriod by remember { mutableStateOf("All") }
+
+    // Warehouse Stock Tracking UI state
+    var warehouseCategoryFilter by remember { mutableStateOf("All") }
+    var lowStockOnly by remember { mutableStateOf(false) }
+    var showAddSkuForm by remember { mutableStateOf(false) }
+    var stockMoveTarget by remember { mutableStateOf<Pair<DemoWarehouseStockItem, Boolean>?>(null) }
+
+    BackHandler(enabled = activeTab != AssetTab.REGISTRY) {
+        activeTab = AssetTab.REGISTRY
+    }
+
+    val filteredWarehouseStock = remember(state.warehouseStock, warehouseCategoryFilter, lowStockOnly) {
+        state.warehouseStock.filter { item ->
+            val catOk = warehouseCategoryFilter == "All" || item.category == warehouseCategoryFilter
+            val lowOk = !lowStockOnly || item.isLowStock
+            catOk && lowOk
+        }
+    }
 
     // Portfolio valuation roll-up
     val totalCostMlak = remember(state.assets) { state.assets.sumOf { it.purchaseCostMlak } }
@@ -143,6 +167,19 @@ fun AssetRegistryWireframeScreen(
         )
     }
 
+    stockMoveTarget?.let { (skuItem, isIn) ->
+        WarehouseStockMovementDialog(
+            item = skuItem,
+            isStockIn = isIn,
+            lang = lang,
+            onDismiss = { stockMoveTarget = null },
+            onConfirm = { delta, refNote ->
+                vm.adjustWarehouseStock(skuItem, delta, refNote)
+                stockMoveTarget = null
+            }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -166,33 +203,42 @@ fun AssetRegistryWireframeScreen(
                     showRegisterForm = !showRegisterForm
                 },
                 onExportPdf = {
-                    vm.triggerReportExport("LHSE Fixed Asset & Depreciation Ledger", "PDF")
+                    vm.triggerReportExport("LHSE Enterprise Asset, QR Audit & Warehouse Inventory Ledger", "PDF")
                 }
             )
         }
 
-        // 2. 3-Tab Segmented Navigation
+        // 2. Scrollable 5-Tab Sovereign Pill Navigation
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 AssetTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Surface(
                         onClick = { activeTab = tab },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selected) SovereignNavy else Color.Transparent,
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) SovereignNavy else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, if (selected) SovereignGold else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("asset_tab_${tab.name.lowercase()}")
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label.get(lang),
+                                tint = if (selected) SovereignGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
                                 text = tab.label.get(lang),
                                 style = MaterialTheme.typography.labelLarge,
@@ -467,6 +513,103 @@ fun AssetRegistryWireframeScreen(
                     DepreciationLogCard(entry = entry, lang = lang)
                 }
             }
+            // =====================================================================
+            // TAB 3: QR CODE AUDITING
+            // =====================================================================
+            AssetTab.QR_AUDIT -> {
+                item {
+                    AssetQrAuditWorkbenchCard(
+                        lang = lang,
+                        assets = state.assets,
+                        auditLogs = state.assetQrAuditLogs,
+                        onSubmitAudit = { qrTag, cond, loc, note ->
+                            vm.recordAssetQrAudit(qrTag, cond, loc, note)
+                        }
+                    )
+                }
+
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ປະຫວັດການກວດສອບ QR (${state.assetQrAuditLogs.size})" else "QR Audit Log History (${state.assetQrAuditLogs.size})",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "ບັນທຶກການກວດນັບຊັບສິນຕົວຈິງພ້ອມສະຖານທີ່ ແລະ ສະພາບ"
+                        else
+                            "Immutable on-site barcode verification records"
+                    )
+                }
+
+                items(state.assetQrAuditLogs, key = { it.id }) { log ->
+                    AssetQrAuditLogCard(log = log)
+                }
+            }
+
+            // =====================================================================
+            // TAB 4: WAREHOUSE STOCK TRACKING
+            // =====================================================================
+            AssetTab.WAREHOUSE -> {
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ຕິດຕາມສະຕັອກສາງພັດສະດຸ (Warehouse Inventory)" else "Warehouse Stock & Bin Tracking",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "ສະແດງ ${filteredWarehouseStock.size} ຈາກ ${state.warehouseStock.size} SKU • ແຈ້ງເຕືອນສະຕັອກຕ່ຳອັດຕະໂນມັດ"
+                        else
+                            "Showing ${filteredWarehouseStock.size} of ${state.warehouseStock.size} SKUs • Auto reorder alerts",
+                        actionLabel = if (showAddSkuForm) (if (lang == AppLanguage.LO) "ປິດ" else "Close") else (if (lang == AppLanguage.LO) "+ SKU ໃໝ່" else "+ Add SKU"),
+                        onActionClick = { showAddSkuForm = !showAddSkuForm },
+                        actionTag = "wh_toggle_add_sku_btn"
+                    )
+                }
+
+                item {
+                    WarehouseSummaryCard(lang = lang, items = state.warehouseStock)
+                }
+
+                item {
+                    AnimatedVisibility(visible = showAddSkuForm) {
+                        AddWarehouseSkuForm(
+                            lang = lang,
+                            onCancel = { showAddSkuForm = false },
+                            onSubmit = { name, cat, bin, unit, qty, reorder, cost ->
+                                vm.addWarehouseStockItem(name, cat, bin, unit, qty, reorder, cost)
+                                showAddSkuForm = false
+                            }
+                        )
+                    }
+                }
+
+                item {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        FilterChip(
+                            selected = lowStockOnly,
+                            onClick = { lowStockOnly = !lowStockOnly },
+                            label = { Text(if (lang == AppLanguage.LO) "ໃກ້ໝົດສາງເທົ່ານັ້ນ" else "Low Stock Only", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("wh_filter_low_stock")
+                        )
+                        listOf("All", "IT Consumables", "Office Supplies", "Fleet Spare Parts", "Safety & Facility").forEach { cat ->
+                            FilterChip(
+                                selected = warehouseCategoryFilter == cat,
+                                onClick = { warehouseCategoryFilter = cat },
+                                label = { Text(cat, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
+
+                items(filteredWarehouseStock, key = { it.id }) { sku ->
+                    WarehouseStockCard(
+                        item = sku,
+                        lang = lang,
+                        onStockIn = { stockMoveTarget = sku to true },
+                        onIssueOut = { stockMoveTarget = sku to false }
+                    )
+                }
+            }
         }
     }
 }
@@ -504,13 +647,13 @@ private fun AssetValuationHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (lang == AppLanguage.LO) "ໂມດູນ 13 • ຄຸ້ມຄອງຊັບສິນ" else "MODULE 13 • ASSET VAULT",
+                        text = if (lang == AppLanguage.LO) "ຄຸ້ມຄອງຊັບສິນ ແລະ ສາງພັດສະດຸ LHSE" else "ASSET & INVENTORY VAULT",
                         style = MaterialTheme.typography.labelSmall,
                         color = SovereignGoldBright,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (lang == AppLanguage.LO) "ທະບຽນຊັບສິນ & ຄ່າຫຼຸ້ຍຫ້ຽນ" else "Fixed Asset & Custody Control",
+                        text = if (lang == AppLanguage.LO) "ທະບຽນຊັບສິນ, QR Audit & ສາງ" else "Enterprise Asset & Stock Hub",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         fontWeight = FontWeight.Bold

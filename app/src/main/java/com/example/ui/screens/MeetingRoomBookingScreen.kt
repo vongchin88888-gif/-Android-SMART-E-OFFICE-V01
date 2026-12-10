@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,10 +34,16 @@ import com.example.ui.theme.*
 import com.example.viewmodel.SmartOfficeUiState
 import com.example.viewmodel.SmartOfficeViewModel
 
-private enum class MeetingTab(val label: BiText) {
-    CALENDAR(BiText("Calendar", "ຕາຕະລາງຫ້ອງ")),
-    EQUIPMENT(BiText("Equipment", "ອຸປະກອນ")),
-    BOOKINGS(BiText("Bookings", "ລາຍການຈອງ"))
+private enum class MeetingTab(
+    val label: BiText,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    CALENDAR(BiText("Rooms", "ຫ້ອງປະຊຸມ"), Icons.Filled.MeetingRoom),
+    VISITORS(BiText("Visitors", "ຜູ້ມາຢ້ຽມຢາມ"), Icons.Filled.Badge),
+    HOT_DESKS(BiText("Hot-Desks", "ໂຕະເຮັດວຽກ"), Icons.Filled.Desk),
+    CAFETERIA(BiText("Cafeteria", "ໂຮງອາຫານ"), Icons.Filled.Restaurant),
+    EQUIPMENT(BiText("Equipment", "ອຸປະກອນ"), Icons.Filled.DevicesOther),
+    BOOKINGS(BiText("Bookings", "ລາຍການຈອງ"), Icons.Filled.EventNote)
 }
 
 private data class CalendarDayOption(
@@ -94,14 +101,44 @@ fun MeetingRoomsWireframeScreen(
     var reserveDialogEquipment by remember { mutableStateOf<DemoEquipmentResource?>(null) }
     var bookingStatusFilter by remember { mutableStateOf("All") }
 
+    // Visitor Registration, Hot-Desking & Cafeteria UI state
+    var visitorStatusFilter by remember { mutableStateOf("All") }
+    var showNewVisitorForm by remember { mutableStateOf(false) }
+
+    var deskFloorFilter by remember { mutableStateOf("All") }
+    var availableDesksOnly by remember { mutableStateOf(false) }
+
+    var cafeteriaCatFilter by remember { mutableStateOf("All") }
+    var orderingMenuItem by remember { mutableStateOf<DemoCafeteriaMenuItem?>(null) }
+
+    BackHandler(enabled = activeTab != MeetingTab.CALENDAR) {
+        activeTab = MeetingTab.CALENDAR
+    }
+
     val activeMeetingsForDate = remember(state.meetings, selectedDate) {
         state.meetings.filter { it.dateLabel == selectedDate && it.status != "Cancelled" }
     }
-    val totalAvailableEquip = remember(state.equipmentResources) {
-        state.equipmentResources.sumOf { it.availableUnits }
+    val visitorsOnSiteCount = remember(state.visitorPasses) {
+        state.visitorPasses.count { it.status == "Checked In" }
     }
-    val totalEquipUnits = remember(state.equipmentResources) {
-        state.equipmentResources.sumOf { it.totalUnits }
+    val openDesksCount = remember(state.hotDesks) {
+        state.hotDesks.count { it.status == "Available" }
+    }
+    val activeCafeOrdersCount = remember(state.cafeteriaOrders) {
+        state.cafeteriaOrders.count { it.status != "Completed" }
+    }
+    val filteredVisitors = remember(state.visitorPasses, visitorStatusFilter) {
+        state.visitorPasses.filter { visitorStatusFilter == "All" || it.status == visitorStatusFilter }
+    }
+    val filteredDesks = remember(state.hotDesks, deskFloorFilter, availableDesksOnly) {
+        state.hotDesks.filter { d ->
+            val floorOk = deskFloorFilter == "All" || d.floorZone == deskFloorFilter
+            val availOk = !availableDesksOnly || d.status == "Available"
+            floorOk && availOk
+        }
+    }
+    val filteredMenu = remember(state.cafeteriaMenu, cafeteriaCatFilter) {
+        state.cafeteriaMenu.filter { cafeteriaCatFilter == "All" || it.category == cafeteriaCatFilter }
     }
 
     val equipmentCategories = remember(state.equipmentResources) {
@@ -135,6 +172,18 @@ fun MeetingRoomsWireframeScreen(
         )
     }
 
+    orderingMenuItem?.let { dish ->
+        PlaceCafeteriaOrderDialog(
+            item = dish,
+            lang = lang,
+            onDismiss = { orderingMenuItem = null },
+            onConfirm = { qty, slot, target ->
+                vm.placeCafeteriaOrder(dish, qty, slot, target)
+                orderingMenuItem = null
+            }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -144,47 +193,55 @@ fun MeetingRoomsWireframeScreen(
     ) {
         item { DemoDataBanner(lang = lang, role = state.currentRole) }
 
-        // 1. Sovereign Navy Meeting & Resource Command Vault Header
+        // 1. Sovereign Navy Facilities & Workplace Command Vault Header
         item {
             MeetingCommandHeaderCard(
                 lang = lang,
                 roomCount = state.meetingRooms.size,
-                bookingsOnDate = activeMeetingsForDate.size,
-                selectedDate = selectedDate,
-                availableEquip = totalAvailableEquip,
-                totalEquip = totalEquipUnits,
+                visitorsOnSite = visitorsOnSiteCount,
+                openDesks = openDesksCount,
+                activeCafeOrders = activeCafeOrdersCount,
                 onBookClick = {
                     activeTab = MeetingTab.CALENDAR
                     showBookForm = !showBookForm
                 },
                 onExportSchedule = {
-                    vm.triggerReportExport("LHSE Meeting Room & Equipment Schedule ($selectedDate)", "PDF")
+                    vm.triggerReportExport("LHSE Facilities, Visitor & Workplace Report ($selectedDate)", "PDF")
                 }
             )
         }
 
-        // 2. 3-Tab Segmented Switcher
+        // 2. Scrollable 6-Tab Sovereign Pill Switcher
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 MeetingTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Surface(
                         onClick = { activeTab = tab },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selected) SovereignNavy else Color.Transparent,
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) SovereignNavy else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, if (selected) SovereignGold else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("meeting_tab_${tab.name.lowercase()}")
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label.get(lang),
+                                tint = if (selected) SovereignGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
                                 text = tab.label.get(lang),
                                 style = MaterialTheme.typography.labelLarge,
@@ -414,6 +471,174 @@ fun MeetingRoomsWireframeScreen(
                     )
                 }
             }
+            // =====================================================================
+            // TAB 2: VISITOR REGISTRATION & LOBBY QR PASSES
+            // =====================================================================
+            MeetingTab.VISITORS -> {
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ລົງທະບຽນຜູ້ມາຢ້ຽມຢາມ (Visitor Desk)" else "HQ Visitor Registration & Lobby Passes",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "ຢູ່ໃນຕຶກ $visitorsOnSiteCount ທ່ານ • ອອກບັດ QR ເຂົ້າ-ອອກພ້ອມແຈ້ງເຕືອນເຈົ້າພາບ"
+                        else
+                            "$visitorsOnSiteCount on-site now • Lobby QR pass & host notification",
+                        actionLabel = if (showNewVisitorForm) (if (lang == AppLanguage.LO) "ປິດ" else "Close") else (if (lang == AppLanguage.LO) "+ ລົງທະບຽນ" else "+ Register"),
+                        onActionClick = { showNewVisitorForm = !showNewVisitorForm },
+                        actionTag = "visitor_toggle_form_btn"
+                    )
+                }
+
+                item {
+                    AnimatedVisibility(visible = showNewVisitorForm) {
+                        NewVisitorRegistrationForm(
+                            lang = lang,
+                            onCancel = { showNewVisitorForm = false },
+                            onSubmit = { name, org, dept, purpose, window, idSuffix ->
+                                vm.registerVisitorPass(name, org, dept, purpose, window, idSuffix)
+                                showNewVisitorForm = false
+                            }
+                        )
+                    }
+                }
+
+                item {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        listOf("All", "Pre-Registered", "Checked In", "Checked Out").forEach { st ->
+                            FilterChip(
+                                selected = visitorStatusFilter == st,
+                                onClick = { visitorStatusFilter = st },
+                                label = { Text(st, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("visitor_filter_${st.lowercase().replace(" ", "_")}")
+                            )
+                        }
+                    }
+                }
+
+                items(filteredVisitors, key = { it.id }) { pass ->
+                    VisitorPassCard(
+                        pass = pass,
+                        lang = lang,
+                        onUpdateStatus = { next -> vm.updateVisitorPassStatus(pass, next) }
+                    )
+                }
+            }
+
+            // =====================================================================
+            // TAB 3: HOT-DESKING FLEX WORKSPACE
+            // =====================================================================
+            MeetingTab.HOT_DESKS -> {
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ຈອງໂຕະເຮັດວຽກແບບຍືດຫຍຸ່ນ (Hot-Desking)" else "Flex Workspace & Hot-Desking",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "ໂຕະວ່າງ $openDesksCount ຈາກ ${state.hotDesks.size} • ຈອງ ແລະ ປ່ອຍໂຕະໄດ້ທັນທີ"
+                        else
+                            "$openDesksCount of ${state.hotDesks.size} desks open • Instant check-in & release"
+                    )
+                }
+
+                item {
+                    HotDeskOccupancySummaryCard(lang = lang, desks = state.hotDesks)
+                }
+
+                item {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        FilterChip(
+                            selected = availableDesksOnly,
+                            onClick = { availableDesksOnly = !availableDesksOnly },
+                            label = { Text(if (lang == AppLanguage.LO) "ໂຕະວ່າງເທົ່ານັ້ນ" else "Available Only", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("hotdesk_filter_available")
+                        )
+                        listOf(
+                            "All",
+                            "Floor 3 • Finance & Admin",
+                            "Floor 4 • Operations & IT",
+                            "Floor 5 • Executive Flex"
+                        ).forEach { fl ->
+                            FilterChip(
+                                selected = deskFloorFilter == fl,
+                                onClick = { deskFloorFilter = fl },
+                                label = { Text(fl.substringBefore(" •"), style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
+
+                items(filteredDesks, key = { it.id }) { desk ->
+                    HotDeskItemCard(
+                        desk = desk,
+                        lang = lang,
+                        onToggleBook = { vm.toggleHotDeskBooking(desk) }
+                    )
+                }
+            }
+
+            // =====================================================================
+            // TAB 4: SMART CAFETERIA ORDERING
+            // =====================================================================
+            MeetingTab.CAFETERIA -> {
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ໂຮງອາຫານອັດສະລິຍະ LHSE (Cafeteria)" else "LHSE Smart Cafeteria Ordering",
+                        subtitle = if (lang == AppLanguage.LO)
+                            "ສັ່ງອາຫານລ່ວງໜ້າ ຫຼື ຈັດສົ່ງເຖິງຫ້ອງປະຊຸມ • ບໍ່ຕ້ອງລໍຄິວ"
+                        else
+                            "Pre-order Lao meals, coffee & executive boardroom catering"
+                    )
+                }
+
+                item {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        listOf("All", "Lao Signatures", "Healthy Bowls", "Coffee & Tea", "Executive Catering").forEach { cat ->
+                            FilterChip(
+                                selected = cafeteriaCatFilter == cat,
+                                onClick = { cafeteriaCatFilter = cat },
+                                label = { Text(cat, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("caf_cat_${cat.lowercase().replace(" ", "_").replace("&", "")}")
+                            )
+                        }
+                    }
+                }
+
+                items(filteredMenu, key = { it.id }) { dish ->
+                    CafeteriaMenuItemCard(
+                        item = dish,
+                        lang = lang,
+                        onOrderClick = { orderingMenuItem = dish }
+                    )
+                }
+
+                item {
+                    SectionHeaderRow(
+                        title = if (lang == AppLanguage.LO) "ຄິວລາຍການສັ່ງອາຫານ (${state.cafeteriaOrders.size})" else "Active Cafeteria Orders (${state.cafeteriaOrders.size})",
+                        subtitle = if (lang == AppLanguage.LO) "ຕິດຕາມສະຖານະການກະກຽມ ແລະ ຮັບອາຫານ" else "Live pickup & room delivery tracker"
+                    )
+                }
+
+                items(state.cafeteriaOrders, key = { it.id }) { ord ->
+                    CafeteriaOrderQueueCard(
+                        order = ord,
+                        lang = lang,
+                        onAdvanceOrder = { vm.completeCafeteriaOrder(ord) }
+                    )
+                }
+            }
         }
     }
 }
@@ -422,10 +647,9 @@ fun MeetingRoomsWireframeScreen(
 private fun MeetingCommandHeaderCard(
     lang: AppLanguage,
     roomCount: Int,
-    bookingsOnDate: Int,
-    selectedDate: String,
-    availableEquip: Int,
-    totalEquip: Int,
+    visitorsOnSite: Int,
+    openDesks: Int,
+    activeCafeOrders: Int,
     onBookClick: () -> Unit,
     onExportSchedule: () -> Unit
 ) {
@@ -451,13 +675,13 @@ private fun MeetingCommandHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (lang == AppLanguage.LO) "ໂມດູນ 12 • ຫ້ອງປະຊຸມ & ອຸປະກອນ" else "MODULE 12 • MEETING & RESOURCES",
+                        text = if (lang == AppLanguage.LO) "ສະຖານທີ່ ແລະ ຫ້ອງການອັດສະລິຍະ LHSE" else "FACILITIES & WORKPLACE HUB",
                         style = MaterialTheme.typography.labelSmall,
                         color = SovereignGoldBright,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (lang == AppLanguage.LO) "ຕາຕະລາງຫ້ອງ & ຈອງອຸປະກອນ" else "Rooms & Equipment Calendar",
+                        text = if (lang == AppLanguage.LO) "ຫ້ອງປະຊຸມ, ຜູ້ຢ້ຽມຢາມ, ໂຕະ & ອາຫານ" else "Smart Rooms, Visitors & Workplace",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
@@ -484,21 +708,27 @@ private fun MeetingCommandHeaderCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MeetingKpiTile(
-                    label = if (lang == AppLanguage.LO) "ຫ້ອງປະຊຸມ" else "HQ Rooms",
+                    label = if (lang == AppLanguage.LO) "ຫ້ອງປະຊຸມ" else "Rooms",
                     value = "$roomCount",
                     accent = Color.White,
                     modifier = Modifier.weight(1f)
                 )
                 MeetingKpiTile(
-                    label = selectedDate.takeLast(5),
-                    value = "$bookingsOnDate ${if (lang == AppLanguage.LO) "ນັດ" else "Booked"}",
+                    label = if (lang == AppLanguage.LO) "ຜູ້ຢ້ຽມຢາມ" else "Visitors",
+                    value = "$visitorsOnSite",
                     accent = SovereignGoldBright,
                     modifier = Modifier.weight(1f)
                 )
                 MeetingKpiTile(
-                    label = if (lang == AppLanguage.LO) "ອຸປະກອນວ່າງ" else "Equipment",
-                    value = "$availableEquip/$totalEquip",
+                    label = if (lang == AppLanguage.LO) "ໂຕະວ່າງ" else "Desks",
+                    value = "$openDesks",
                     accent = Color(0xFF86EFAC),
+                    modifier = Modifier.weight(1f)
+                )
+                MeetingKpiTile(
+                    label = if (lang == AppLanguage.LO) "ອາຫານ" else "Orders",
+                    value = "$activeCafeOrders",
+                    accent = Color(0xFF93C5FD),
                     modifier = Modifier.weight(1f)
                 )
             }
