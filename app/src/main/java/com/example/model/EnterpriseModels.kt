@@ -130,6 +130,7 @@ enum class WireframeRoute(
     LOGIN(1, 0, BiText("Authentication", "ການຢືນຢັນຕົວຕົນ"), BiText("Login Page", "ໜ້າເຂົ້າສູ່ລະບົບ"), "wf_login"),
     MFA(2, 0, BiText("Authentication", "ການຢືນຢັນຕົວຕົນ"), BiText("MFA Verification", "ຢືນຢັນ 2 ຂັ້ນຕອນ (MFA)"), "wf_mfa"),
     MASTER_DASHBOARD(3, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Master Dashboard", "ແດຊບອດຫຼັກອົງກອນ"), "wf_dashboard"),
+    PHASE0_BLUEPRINT(37, 0, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Phase 0 Blueprint (A–R)", "ແຜນແມ່ບົດ Phase 0 (A–R)"), "wf_blueprint_ar"),
     EXECUTIVE_GOVERNANCE(30, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Executive & Corporate Governance", "ບໍລິຫານລະດັບສູງ & ທຳມະພິບານ"), "wf_exec_gov"),
     PROJECT_PORTFOLIO(31, 2, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Project & Portfolio Management (PPM)", "ຄຸ້ມຄອງໂຄງການ & ພອດໂຟລິໂອ (PPM)"), "wf_ppm"),
     FINANCIAL_MANAGEMENT(32, 3, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Financial Management & Budgeting", "ຄຸ້ມຄອງການເງິນ & ງົບປະມານ"), "wf_fin_mgmt"),
@@ -162,6 +163,7 @@ enum class WireframeRoute(
     LEGAL_COMPLIANCE(26, 12, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Legal & Regulatory Compliance", "ກົດໝາຍ & ການປະຕິບັດຕາມລະບຽບ"), "wf_legal"),
     ENTERPRISE_RISK(27, 13, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Enterprise Risk Management (ERM)", "ບໍລິຫານຄວາມສ່ຽງອົງກອນ (ERM)"), "wf_erm"),
     IT_CYBER_OPS(28, 14, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("IT & Cyber Security Ops (SOC)", "ປະຕິບັດການ IT & ຄວາມປອດໄພໄຊເບີ"), "wf_it_cyber"),
+    CLOUD_AUDIT_LOGS(38, 18, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Centralized Cloud Audit Log", "ບັນທຶກກວດສອບ Cloud ລວມສູນ"), "wf_cloud_audit_logs"),
     SYSTEM_ADMIN(23, 19, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("System Administration", "ຕັ້ງຄ່າລະບົບຫຼັກ"), "wf_sysadmin")
 }
 

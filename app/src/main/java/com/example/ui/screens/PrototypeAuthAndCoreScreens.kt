@@ -67,14 +67,23 @@ fun LoginWireframeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_lhse_emblem_1796545730763),
-                        contentDescription = stringResource(R.string.cd_lhse_emblem),
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(18.dp)),
-                        contentScale = ContentScale.Crop
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White,
+                        border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.7f)),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier.size(84.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_lhse_official_logo_1796970305696),
+                            contentDescription = stringResource(R.string.cd_lhse_emblem),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(3.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                     Text(
                         text = "SMART-OFFICE-COMPLEX",
                         style = MaterialTheme.typography.titleLarge,
@@ -82,7 +91,7 @@ fun LoginWireframeScreen(
                     )
                     Text(
                         text = if (lang == AppLanguage.LO) "ລັດວິສາຫະກິດຖືຮຸ້ນລາວ (LHSE) • ເຂົ້າສູ່ລະບົບ"
-                        else "Lao State Enterprise Holding (LHSE) • Enterprise Sign-In",
+                        else "Lao Holding State Enterprise (LHSE) • Enterprise Sign-In",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

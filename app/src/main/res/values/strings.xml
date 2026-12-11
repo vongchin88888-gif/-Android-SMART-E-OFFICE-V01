@@ -10,4 +10,9 @@
     <string name="cd_notifications">Open Notification Center</string>
     <string name="cd_language_switch">Switch Language between English and Lao</string>
     <string name="cd_user_profile">Switch RBAC Role and User Profile</string>
+    <string name="auth_sign_in_google_en">Sign in with Google</string>
+    <string name="auth_sign_in_google_lo">ເຂົ້າສູ່ລະບົບດ້ວຍ Google</string>
+    <string name="auth_sign_out_en">Sign Out</string>
+    <string name="auth_sign_out_lo">ອອກຈາກລະບົບ</string>
+    <string name="cd_cloud_sync_status">Firebase Firestore Cloud Sync Status</string>
 </resources>

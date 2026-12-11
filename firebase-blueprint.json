@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "UserWorkspaceProfile": {
+      "title": "UserWorkspaceProfile",
+      "description": "Authenticated LHSE user workspace profile, RBAC role selection, department scope, and display preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authenticated Google user (immutable owner)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Authenticated user display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Authenticated Google account email address."
+        },
+        "roleId": {
+          "type": "string",
+          "description": "Selected LHSE RBAC role enum name (e.g. EXECUTIVE, SUPER_ADMIN)."
+        },
+        "departmentCode": {
+          "type": "string",
+          "description": "Department code (e.g. EXEC, FIN-BDG, HR-ADM, PRC-FLT, OPS-IT)."
+        },
+        "languageCode": {
+          "type": "string",
+          "enum": ["EN", "LO"],
+          "description": "Preferred UI language code."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Preferred dark mode toggle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": ["userId", "displayName", "email", "roleId", "departmentCode", "languageCode", "darkMode", "createdAt", "updatedAt"]
+    },
+    "CloudAuditLogEntry": {
+      "title": "CloudAuditLogEntry",
+      "description": "Append-only immutable enterprise audit event persisted for the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actor": { "type": "string" },
+        "role": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "scopeCheck": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actor", "role", "action", "target", "scopeCheck", "createdAt"]
+    },
+    "CloudApprovalRecord": {
+      "title": "CloudApprovalRecord",
+      "description": "Cloud-persisted LHSE approval workflow item with terminal decision state protection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "refCode": { "type": "string" },
+        "moduleName": { "type": "string" },
+        "title": { "type": "string" },
+        "requester": { "type": "string" },
+        "departmentCode": { "type": "string" },
+        "amountMlak": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Returned"] },
+        "decisionComment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "refCode", "moduleName", "title", "requester", "departmentCode", "amountMlak", "status", "createdAt", "updatedAt"]
+    },
+    "CloudEnterpriseTask": {
+      "title": "CloudEnterpriseTask",
+      "description": "Cloud-persisted operational task for the authenticated LHSE workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "departmentCode": { "type": "string" },
+        "assigneeName": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "status": { "type": "string", "enum": ["Open", "In Progress", "Completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "departmentCode", "assigneeName", "dueDate", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "CloudModuleState": {
+      "title": "CloudModuleState",
+      "description": "Real-time cloud state container for each of the 19 LHSE Smart Office enterprise modules (M01–M19).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleKey": {
+          "type": "string",
+          "enum": [
+            "M01_EXEC_GOV", "M02_PPM_ORG", "M03_FIN_MGMT", "M04_ATTENDANCE",
+            "M05_LEAVE_HR", "M06_PAYROLL", "M07_EOFFICE", "M08_WORKFLOW",
+            "M09_BUDGET_HSE", "M10_PROC_ESG", "M11_FLEET", "M12_MEETINGS_LEGAL",
+            "M13_ASSETS_ERM", "M14_TASKS_CYBER", "M15_HR_NOTIF", "M16_SUPPLY_CHAIN",
+            "M17_ASSET_INTEL", "M18_FLEET_AI", "M19_SMART_IOT"
+          ]
+        },
+        "moduleNumber": { "type": "integer", "minimum": 1, "maximum": 19 },
+        "moduleTitle": { "type": "string" },
+        "recordCount": { "type": "integer", "minimum": 0 },
+        "lastAction": { "type": "string" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "payloadJson": { "type": "string", "description": "JSON-serialized live domain collections for this module." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "moduleKey", "moduleNumber", "moduleTitle", "recordCount", "lastAction", "revision", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "CloudBlueprintDeliverable": {
+      "title": "CloudBlueprintDeliverable",
+      "description": "Cloud-persisted review state, sign-off notes, bookmarks, and PDF export telemetry for each Phase 0 Blueprint Deliverable (A–R).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deliverableCode": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"]
+        },
+        "titleEn": { "type": "string" },
+        "titleLo": { "type": "string" },
+        "category": { "type": "string" },
+        "version": { "type": "string" },
+        "reviewStatus": { "type": "string", "enum": ["Draft", "In Review", "Approved", "Exported"] },
+        "bookmarked": { "type": "boolean" },
+        "signOffNotes": { "type": "string" },
+        "exportCount": { "type": "integer", "minimum": 0 },
+        "lastExportSha256": { "type": "string" },
+        "sectionCount": { "type": "integer", "minimum": 1 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deliverableCode", "titleEn", "titleLo", "category", "version", "reviewStatus", "bookmarked", "signOffNotes", "exportCount", "sectionCount", "createdAt", "updatedAt"]
+    },
+    "CloudBackupRetentionPolicy": {
+      "title": "CloudBackupRetentionPolicy",
+      "description": "Automated daily cloud backup schedule configuration and enterprise data retention & legal hold policy.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dailyBackupEnabled": { "type": "boolean" },
+        "scheduleHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+        "scheduleMinute": { "type": "integer", "minimum": 0, "maximum": 59 },
+        "wifiOnly": { "type": "boolean" },
+        "includeBlueprints": { "type": "boolean" },
+        "backupRetentionDays": { "type": "integer", "minimum": 7, "maximum": 3650 },
+        "maxSnapshotsRetained": { "type": "integer", "minimum": 3, "maximum": 365 },
+        "auditLogRetentionDays": { "type": "integer", "minimum": 30, "maximum": 3650 },
+        "approvalRetentionDays": { "type": "integer", "minimum": 30, "maximum": 3650 },
+        "taskRetentionDays": { "type": "integer", "minimum": 14, "maximum": 1825 },
+        "autoPurgeExpired": { "type": "boolean" },
+        "legalHoldEnabled": { "type": "boolean" },
+        "complianceTier": { "type": "string", "enum": ["STANDARD_30D", "ENTERPRISE_365D", "SOVEREIGN_7YR"] },
+        "lastPurgeSummary": { "type": "string" },
+        "lastBackupRunAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "dailyBackupEnabled", "scheduleHour", "scheduleMinute",
+        "wifiOnly", "includeBlueprints", "backupRetentionDays", "maxSnapshotsRetained",
+        "auditLogRetentionDays", "approvalRetentionDays", "taskRetentionDays",
+        "autoPurgeExpired", "legalHoldEnabled", "complianceTier", "lastPurgeSummary",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CloudBackupSnapshot": {
+      "title": "CloudBackupSnapshot",
+      "description": "Point-in-time encrypted-manifest Cloud Firestore backup snapshot with SHA-256 verification and legal hold lock.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "triggerType": { "type": "string", "enum": ["SCHEDULED_DAILY", "MANUAL", "PRE_RETENTION"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "VERIFIED", "EXPIRED", "FAILED"] },
+        "moduleCount": { "type": "integer", "minimum": 0, "maximum": 19 },
+        "blueprintCount": { "type": "integer", "minimum": 0, "maximum": 18 },
+        "totalRecords": { "type": "integer", "minimum": 0 },
+        "payloadSizeBytes": { "type": "integer", "minimum": 0 },
+        "checksumSha256": { "type": "string" },
+        "retentionDays": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "expiresAtEpochMs": { "type": "integer", "minimum": 0 },
+        "legalHold": { "type": "boolean" },
+        "manifestJson": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "triggerType", "status", "moduleCount", "blueprintCount",
+        "totalRecords", "payloadSizeBytes", "checksumSha256", "retentionDays",
+        "expiresAtEpochMs", "legalHold", "manifestJson", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "CloudRbacSecurityPolicy": {
+      "title": "CloudRbacSecurityPolicy",
+      "description": "Firestore-persisted RBAC security rules configuration restricting 19-module access by Executive, Officer, and Staff roles.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "enforceRoleRestrictions": { "type": "boolean" },
+        "strictExecutiveWriteOnly": { "type": "boolean" },
+        "requireMfaForSensitiveModules": { "type": "boolean" },
+        "allowStaffExportReports": { "type": "boolean" },
+        "executiveOnlyModules": { "type": "array", "description": "Bounded list (<=19) of module keys restricted exclusively to Executive/Admin roles." },
+        "staffReadableModules": { "type": "array", "description": "Bounded list (<=19) of module keys readable by Staff roles." },
+        "staffWritableModules": { "type": "array", "description": "Bounded list (<=19) of module keys writable by Staff roles." },
+        "rulesRevision": { "type": "integer", "minimum": 1 },
+        "policyNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "enforceRoleRestrictions", "strictExecutiveWriteOnly",
+        "requireMfaForSensitiveModules", "allowStaffExportReports",
+        "executiveOnlyModules", "staffReadableModules", "staffWritableModules",
+        "rulesRevision", "policyNotes", "createdAt", "updatedAt"
+      ]
+    },
+    "CloudUserPermission": {
+      "title": "CloudUserPermission",
+      "description": "Managed enterprise user permission assignment defining role tier, allowed modules, approval authority, and account status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "memberEmail": { "type": "string" },
+        "memberName": { "type": "string" },
+        "roleId": {
+          "type": "string",
+          "enum": [
+            "SUPER_ADMIN", "SYSTEM_ADMIN", "EXECUTIVE", "DEPT_HEAD",
+            "HR_OFFICER", "FINANCE_OFFICER", "PROCUREMENT_OFFICER",
+            "FLEET_OFFICER", "DOCUMENT_OFFICER", "EMPLOYEE", "AUDITOR"
+          ]
+        },
+        "roleTier": { "type": "string", "enum": ["EXECUTIVE_ADMIN", "OFFICER", "STAFF"] },
+        "departmentCode": { "type": "string" },
+        "allowedModules": { "type": "array", "description": "Bounded list (<=19) of permitted module keys." },
+        "canApprove": { "type": "boolean" },
+        "canExportReports": { "type": "boolean" },
+        "activeStatus": { "type": "string", "enum": ["ACTIVE", "RESTRICTED", "SUSPENDED"] },
+        "assignedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "memberEmail", "memberName", "roleId", "roleTier",
+        "departmentCode", "allowedModules", "canApprove", "canExportReports",
+        "activeStatus", "assignedBy", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceProfile" },
+      "description": "Per-user LHSE workspace profile and preferences, strictly isolated to owner UID."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CloudAuditLogEntry" },
+      "description": "Append-only immutable audit log events for the authenticated user."
+    },
+    "/users/{userId}/approvals/{approvalId}": {
+      "schema": { "$ref": "#/entities/CloudApprovalRecord" },
+      "description": "Cloud-synced approval workflow decisions scoped to the authenticated user."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CloudEnterpriseTask" },
+      "description": "Cloud-synced enterprise tasks scoped to the authenticated user."
+    },
+    "/users/{userId}/modules/{moduleKey}": {
+      "schema": { "$ref": "#/entities/CloudModuleState" },
+      "description": "Real-time cloud persistence for all 19 LHSE Smart Office enterprise modules (M01–M19) with RBAC security enforcement."
+    },
+    "/users/{userId}/blueprints/{deliverableCode}": {
+      "schema": { "$ref": "#/entities/CloudBlueprintDeliverable" },
+      "description": "Real-time cloud persistence for Phase 0 Enterprise Architecture Blueprint Deliverables (A–R)."
+    },
+    "/users/{userId}/backupPolicy/{policyId}": {
+      "schema": { "$ref": "#/entities/CloudBackupRetentionPolicy" },
+      "description": "Automated daily backup schedule and enterprise data retention policy (singleton doc 'default')."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackupSnapshot" },
+      "description": "Point-in-time Cloud Firestore backup snapshots with SHA-256 verification and legal hold protection."
+    },
+    "/users/{userId}/securityConfig/{configId}": {
+      "schema": { "$ref": "#/entities/CloudRbacSecurityPolicy" },
+      "description": "Firestore RBAC security rules policy configuration controlling Executive vs Staff access across all 19 modules (singleton doc 'rbac_policy')."
+    },
+    "/users/{userId}/userPermissions/{memberId}": {
+      "schema": { "$ref": "#/entities/CloudUserPermission" },
+      "description": "Managed enterprise user permission directory assigning Executive, Officer, and Staff module access scopes."
+    }
+  }
+}

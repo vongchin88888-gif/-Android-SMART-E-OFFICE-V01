@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BlueprintDeliverablesJtoR
 import com.example.data.DemoRepository
+import com.example.data.EnterpriseModuleKey
+import com.example.data.RbacAccessEvaluator
 import com.example.model.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -111,9 +114,19 @@ fun MasterDashboardScreen(
         state.tasks.size,
         unreadNotifications,
         pendingAiCount,
-        state.auditLogs.size
+        state.auditLogs.size,
+        state.managedUserPermissions.size,
+        state.language
     ) {
         listOf(
+            EnterpriseModuleCardItem(
+                number = 0, code = "A–R", category = ModuleCategoryFilter.CORE,
+                title = BiText("Phase 0 Blueprint (A–R)", "ແຜນແມ່ບົດ Phase 0 (A–R)"),
+                subtitle = BiText("18 Specs, Diagrams & Native PDF Export", "18 ເອກະສານ, ແຜນຜັງ & ສົ່ງອອກ PDF"),
+                metricBadge = "18 Docs • PDF",
+                icon = Icons.Filled.Architecture, accentColor = SovereignGold,
+                onOpen = { vm.navigateTo(WireframeRoute.PHASE0_BLUEPRINT) }
+            ),
             EnterpriseModuleCardItem(
                 number = 1, code = "M01", category = ModuleCategoryFilter.CORE,
                 title = BiText("Executive Governance", "ບໍລິຫານ & ທຳມະພິບານ"),
@@ -324,10 +337,10 @@ fun MasterDashboardScreen(
             ),
             EnterpriseModuleCardItem(
                 number = 18, code = "M18", category = ModuleCategoryFilter.INTEL_ADMIN,
-                title = BiText("Security & Audit", "ຄວາມປອດໄພ & Audit"),
-                subtitle = BiText("11 Roles, MFA & Immutable Logs", "RBAC, MFA & ປະຫວັດກວດສອບ"),
-                metricBadge = "${state.auditLogs.size} Events",
-                icon = Icons.Filled.Shield, accentColor = CrimsonAlert,
+                title = BiText("Security Rules & RBAC", "ກົດ Firestore & ສິດຜູ້ໃຊ້"),
+                subtitle = BiText("Firestore Rules, Users & Module Access", "ກຳນົດສິດຜູ້ບໍລິຫານ/ພະນັກງານ & Rules"),
+                metricBadge = "${state.managedUserPermissions.size} Users",
+                icon = Icons.Filled.AdminPanelSettings, accentColor = CrimsonAlert,
                 onOpen = { vm.navigateTo(WireframeRoute.SECURITY_RBAC) }
             ),
             EnterpriseModuleCardItem(
@@ -428,9 +441,32 @@ fun MasterDashboardScreen(
                             .padding(18.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatusBadge(text = "ONE PLATFORM • 19 MODULES", toneColor = SovereignGoldBright)
-                            StatusBadge(text = "5 DEPTS", toneColor = EmeraldOperational)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StatusBadge(text = "ONE PLATFORM • 19 MODULES", toneColor = SovereignGoldBright)
+                                StatusBadge(text = "5 DEPTS", toneColor = EmeraldOperational)
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                border = BorderStroke(1.5.dp, SovereignGoldBright),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_lhse_official_logo_1796970305696),
+                                    contentDescription = stringResource(R.string.cd_lhse_emblem),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(2.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -453,6 +489,13 @@ fun MasterDashboardScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Real-Time Cloud Firestore Synchronization Status Panel (All 19 LHSE Modules)
+            if (state.cloudSyncConnected) {
+                item {
+                    FirestoreSyncStatusPanel(state = state, vm = vm)
                 }
             }
 
@@ -532,6 +575,30 @@ fun MasterDashboardScreen(
                                     .testTag("module_filter_${cat.name.lowercase()}")
                             )
                         }
+                        AssistChip(
+                            onClick = { vm.navigateTo(WireframeRoute.SECURITY_RBAC) },
+                            label = {
+                                Text(
+                                    text = if (lang == AppLanguage.LO)
+                                        "ກົດ RBAC (${state.rbacSecurityPolicy.executiveOnlyModules.size} Exec)"
+                                    else
+                                        "RBAC Rules (${state.rbacSecurityPolicy.executiveOnlyModules.size} Exec)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Shield,
+                                    contentDescription = "Configure Firestore RBAC rules",
+                                    tint = CrimsonAlert,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .testTag("dashboard_open_rbac_rules_chip")
+                        )
                     }
                 }
             }
@@ -543,13 +610,35 @@ fun MasterDashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     rowItems.forEach { module ->
-                        val permText = rbacLookup[module.number] ?: "V"
-                        val isDenied = permText.startsWith("DENY")
+                        val fallbackPermText = rbacLookup[module.number] ?: "V"
+                        val moduleKey = EnterpriseModuleKey.entries.firstOrNull { it.moduleNumber == module.number }
+                        val liveDecision = if (module.code == "M18" || moduleKey == null) {
+                            null
+                        } else {
+                            RbacAccessEvaluator.evaluate(state.currentRole, moduleKey, state.rbacSecurityPolicy)
+                        }
+                        val isDenied = if (liveDecision != null) {
+                            !liveDecision.canRead
+                        } else {
+                            fallbackPermText.startsWith("DENY")
+                        }
+                        val isReadOnly = liveDecision != null &&
+                            liveDecision.canRead &&
+                            !liveDecision.canWrite &&
+                            state.rbacSecurityPolicy.enforceRoleRestrictions
+                        val badgeLabel = when {
+                            module.code == "M18" -> "RULES & RBAC"
+                            liveDecision != null && !liveDecision.canRead -> "LOCKED • ${liveDecision.badge}"
+                            isReadOnly -> "READ ONLY"
+                            liveDecision != null -> liveDecision.badge
+                            else -> fallbackPermText
+                        }
                         EnterpriseModuleGridCard(
                             module = module,
                             lang = lang,
-                            rbacBadge = permText,
+                            rbacBadge = badgeLabel,
                             isDenied = isDenied,
+                            isReadOnly = isReadOnly,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -604,9 +693,14 @@ private fun EnterpriseModuleGridCard(
     lang: AppLanguage,
     rbacBadge: String,
     isDenied: Boolean,
+    isReadOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val cardAccent = if (isDenied) CrimsonAlert else module.accentColor
+    val cardAccent = when {
+        isDenied -> CrimsonAlert
+        isReadOnly -> AmberWarning
+        else -> module.accentColor
+    }
     Card(
         onClick = module.onOpen,
         modifier = modifier
@@ -622,7 +716,11 @@ private fun EnterpriseModuleGridCard(
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isDenied) CrimsonAlert.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
+            color = when {
+                isDenied -> CrimsonAlert.copy(alpha = 0.35f)
+                isReadOnly -> AmberWarning.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
         )
     ) {
         Column(
@@ -693,18 +791,22 @@ private fun EnterpriseModuleGridCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isDenied) "RBAC: DENY" else "RBAC: $rbacBadge",
+                    text = if (isDenied) rbacBadge else "RBAC: $rbacBadge",
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = MonoFontFamily,
-                    color = if (isDenied) CrimsonAlert else MaterialTheme.colorScheme.primary,
+                    color = when {
+                        isDenied -> CrimsonAlert
+                        isReadOnly -> AmberWarning
+                        else -> MaterialTheme.colorScheme.primary
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
-                    imageVector = Icons.Filled.ArrowOutward,
+                    imageVector = if (isDenied) Icons.Filled.Lock else Icons.Filled.ArrowOutward,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (isDenied) CrimsonAlert else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
             }

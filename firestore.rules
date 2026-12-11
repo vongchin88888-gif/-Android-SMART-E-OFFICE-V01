@@ -1,0 +1,585 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped Enterprise Administrator (verified email required to block email spoofing)
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             ('email' in request.auth.token) &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email == "vongchin88888@gmail.com" &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Allowlist for the 19 LHSE Enterprise Modules
+    function allValidModuleKeys() {
+      return [
+        'M01_EXEC_GOV', 'M02_PPM_ORG', 'M03_FIN_MGMT', 'M04_ATTENDANCE',
+        'M05_LEAVE_HR', 'M06_PAYROLL', 'M07_EOFFICE', 'M08_WORKFLOW',
+        'M09_BUDGET_HSE', 'M10_PROC_ESG', 'M11_FLEET', 'M12_MEETINGS_LEGAL',
+        'M13_ASSETS_ERM', 'M14_TASKS_CYBER', 'M15_HR_NOTIF', 'M16_SUPPLY_CHAIN',
+        'M17_ASSET_INTEL', 'M18_FLEET_AI', 'M19_SMART_IOT'
+      ];
+    }
+
+    function isValidModuleKey(moduleKey) {
+      return moduleKey in allValidModuleKeys();
+    }
+
+    function isValidModuleKeyList(listVal) {
+      return listVal is list &&
+             listVal.size() <= 19 &&
+             listVal.hasOnly(allValidModuleKeys());
+    }
+
+    function isValidRoleId(roleId) {
+      return roleId is string && roleId in [
+        'SUPER_ADMIN', 'SYSTEM_ADMIN', 'EXECUTIVE', 'DEPT_HEAD',
+        'HR_OFFICER', 'FINANCE_OFFICER', 'PROCUREMENT_OFFICER',
+        'FLEET_OFFICER', 'DOCUMENT_OFFICER', 'EMPLOYEE', 'AUDITOR'
+      ];
+    }
+
+    function isExecutiveRoleName(roleId) {
+      return roleId in ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'EXECUTIVE', 'DEPT_HEAD'];
+    }
+
+    // Officer department-scoped module allowlist for specialist officers
+    function isOfficerSpecialtyModule(roleId, moduleKey) {
+      return (roleId == 'FINANCE_OFFICER' && moduleKey in ['M03_FIN_MGMT', 'M09_BUDGET_HSE']) ||
+             (roleId == 'HR_OFFICER' && moduleKey in ['M04_ATTENDANCE', 'M05_LEAVE_HR', 'M06_PAYROLL', 'M15_HR_NOTIF']) ||
+             (roleId == 'PROCUREMENT_OFFICER' && moduleKey in ['M10_PROC_ESG', 'M16_SUPPLY_CHAIN']) ||
+             (roleId == 'FLEET_OFFICER' && moduleKey in ['M11_FLEET', 'M18_FLEET_AI']) ||
+             (roleId == 'DOCUMENT_OFFICER' && moduleKey in ['M07_EOFFICE', 'M08_WORKFLOW', 'M12_MEETINGS_LEGAL']);
+    }
+
+    // Relational RBAC Checks (Evaluated after static checks to prevent Denial of Wallet)
+    function hasUserProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function userRoleId(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.roleId;
+    }
+
+    function hasRbacPolicy(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/securityConfig/rbac_policy);
+    }
+
+    function rbacPolicyData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)/securityConfig/rbac_policy).data;
+    }
+
+    // Only Executive/Admin roles (or verified bootstrapped admin) may manage security rules & user permissions
+    function canManageSecurityPolicies(userId) {
+      return isBootstrappedAdmin() ||
+             !hasUserProfile(userId) ||
+             isExecutiveRoleName(userRoleId(userId));
+    }
+
+    // Role-based READ enforcement on /users/{userId}/modules/{moduleKey}
+    function canReadModuleByRole(userId, moduleKey) {
+      return !hasRbacPolicy(userId) ||
+             !rbacPolicyData(userId).enforceRoleRestrictions ||
+             !hasUserProfile(userId) ||
+             isExecutiveRoleName(userRoleId(userId)) ||
+             userRoleId(userId) == 'AUDITOR' ||
+             isOfficerSpecialtyModule(userRoleId(userId), moduleKey) ||
+             (!(moduleKey in rbacPolicyData(userId).executiveOnlyModules) &&
+              (moduleKey in rbacPolicyData(userId).staffReadableModules));
+    }
+
+    // Role-based WRITE enforcement on /users/{userId}/modules/{moduleKey}
+    function canWriteModuleByRole(userId, moduleKey) {
+      return !hasRbacPolicy(userId) ||
+             !rbacPolicyData(userId).enforceRoleRestrictions ||
+             !hasUserProfile(userId) ||
+             isExecutiveRoleName(userRoleId(userId)) ||
+             (userRoleId(userId) != 'AUDITOR' &&
+              !rbacPolicyData(userId).strictExecutiveWriteOnly &&
+              (isOfficerSpecialtyModule(userRoleId(userId), moduleKey) ||
+               (!(moduleKey in rbacPolicyData(userId).executiveOnlyModules) &&
+                (moduleKey in rbacPolicyData(userId).staffWritableModules))));
+    }
+
+    // Allowlist for Phase 0 Blueprint Deliverables (A-R)
+    function isValidDeliverableCode(code) {
+      return code in [
+        'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I',
+        'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R'
+      ];
+    }
+
+    // Validation Helper: UserWorkspaceProfile
+    function isValidUserWorkspaceProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             isValidRoleId(data.roleId) &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 24 &&
+             data.languageCode is string && data.languageCode in ['EN', 'LO'] &&
+             data.darkMode is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudAuditLogEntry (Immutable Append-Only)
+    function isValidCloudAuditLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 120 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 60 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+             data.target is string && data.target.size() >= 1 && data.target.size() <= 160 &&
+             data.scopeCheck is string && data.scopeCheck.size() >= 1 && data.scopeCheck.size() <= 240 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // Validation Helper: CloudApprovalRecord
+    function isValidCloudApprovalRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.refCode is string && data.refCode.size() >= 1 && data.refCode.size() <= 40 &&
+             data.moduleName is string && data.moduleName.size() >= 1 && data.moduleName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.requester is string && data.requester.size() >= 1 && data.requester.size() <= 120 &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 24 &&
+             (data.amountMlak is number) && data.amountMlak >= 0 && data.amountMlak <= 100000000 &&
+             data.status is string && data.status in ['Pending', 'Approved', 'Rejected', 'Returned'] &&
+             (!('decisionComment' in data) || data.decisionComment == null || (data.decisionComment is string && data.decisionComment.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudEnterpriseTask
+    function isValidCloudEnterpriseTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 24 &&
+             data.assigneeName is string && data.assigneeName.size() >= 1 && data.assigneeName.size() <= 120 &&
+             data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 40 &&
+             data.priority is string && data.priority in ['Low', 'Medium', 'High', 'Critical'] &&
+             data.status is string && data.status in ['Open', 'In Progress', 'Completed'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudModuleState (All 19 Enterprise Modules M01-M19)
+    function isValidCloudModuleState(data, userId, moduleKey) {
+      return data.userId is string && data.userId == userId &&
+             data.moduleKey is string && data.moduleKey == moduleKey && isValidModuleKey(moduleKey) &&
+             data.moduleNumber is int && data.moduleNumber >= 1 && data.moduleNumber <= 19 &&
+             data.moduleTitle is string && data.moduleTitle.size() >= 1 && data.moduleTitle.size() <= 120 &&
+             data.recordCount is int && data.recordCount >= 0 && data.recordCount <= 100000 &&
+             data.lastAction is string && data.lastAction.size() >= 1 && data.lastAction.size() <= 160 &&
+             data.revision is int && data.revision >= 1 && data.revision <= 10000000 &&
+             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 262144 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudBlueprintDeliverable (Phase 0 Blueprint A-R)
+    function isValidCloudBlueprintDeliverable(data, userId, deliverableCode) {
+      return data.userId is string && data.userId == userId &&
+             data.deliverableCode is string && data.deliverableCode == deliverableCode && isValidDeliverableCode(deliverableCode) &&
+             data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 160 &&
+             data.titleLo is string && data.titleLo.size() >= 1 && data.titleLo.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 40 &&
+             data.reviewStatus is string && data.reviewStatus in ['Draft', 'In Review', 'Approved', 'Exported'] &&
+             data.bookmarked is bool &&
+             data.signOffNotes is string && data.signOffNotes.size() <= 1000 &&
+             data.exportCount is int && data.exportCount >= 0 && data.exportCount <= 10000 &&
+             (!('lastExportSha256' in data) || data.lastExportSha256 == null || (data.lastExportSha256 is string && data.lastExportSha256.size() <= 64)) &&
+             data.sectionCount is int && data.sectionCount >= 1 && data.sectionCount <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudBackupRetentionPolicy
+    function isValidCloudBackupRetentionPolicy(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.dailyBackupEnabled is bool &&
+             data.scheduleHour is int && data.scheduleHour >= 0 && data.scheduleHour <= 23 &&
+             data.scheduleMinute is int && data.scheduleMinute >= 0 && data.scheduleMinute <= 59 &&
+             data.wifiOnly is bool &&
+             data.includeBlueprints is bool &&
+             data.backupRetentionDays is int && data.backupRetentionDays >= 7 && data.backupRetentionDays <= 3650 &&
+             data.maxSnapshotsRetained is int && data.maxSnapshotsRetained >= 3 && data.maxSnapshotsRetained <= 365 &&
+             data.auditLogRetentionDays is int && data.auditLogRetentionDays >= 30 && data.auditLogRetentionDays <= 3650 &&
+             data.approvalRetentionDays is int && data.approvalRetentionDays >= 30 && data.approvalRetentionDays <= 3650 &&
+             data.taskRetentionDays is int && data.taskRetentionDays >= 14 && data.taskRetentionDays <= 1825 &&
+             data.autoPurgeExpired is bool &&
+             data.legalHoldEnabled is bool &&
+             data.complianceTier is string && data.complianceTier in ['STANDARD_30D', 'ENTERPRISE_365D', 'SOVEREIGN_7YR'] &&
+             data.lastPurgeSummary is string && data.lastPurgeSummary.size() <= 240 &&
+             (!('lastBackupRunAt' in data) || data.lastBackupRunAt == null || isValidTimestamp(data.lastBackupRunAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudBackupSnapshot
+    function isValidCloudBackupSnapshot(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.triggerType is string && data.triggerType in ['SCHEDULED_DAILY', 'MANUAL', 'PRE_RETENTION'] &&
+             data.status is string && data.status in ['COMPLETED', 'VERIFIED', 'EXPIRED', 'FAILED'] &&
+             data.moduleCount is int && data.moduleCount >= 0 && data.moduleCount <= 19 &&
+             data.blueprintCount is int && data.blueprintCount >= 0 && data.blueprintCount <= 18 &&
+             data.totalRecords is int && data.totalRecords >= 0 && data.totalRecords <= 1000000 &&
+             data.payloadSizeBytes is int && data.payloadSizeBytes >= 0 && data.payloadSizeBytes <= 10485760 &&
+             data.checksumSha256 is string && data.checksumSha256.size() >= 8 && data.checksumSha256.size() <= 64 &&
+             data.retentionDays is int && data.retentionDays >= 1 && data.retentionDays <= 3650 &&
+             data.expiresAtEpochMs is int && data.expiresAtEpochMs >= 0 &&
+             data.legalHold is bool &&
+             data.manifestJson is string && data.manifestJson.size() >= 2 && data.manifestJson.size() <= 262144 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudRbacSecurityPolicy
+    function isValidCloudRbacSecurityPolicy(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.enforceRoleRestrictions is bool &&
+             data.strictExecutiveWriteOnly is bool &&
+             data.requireMfaForSensitiveModules is bool &&
+             data.allowStaffExportReports is bool &&
+             isValidModuleKeyList(data.executiveOnlyModules) &&
+             isValidModuleKeyList(data.staffReadableModules) &&
+             isValidModuleKeyList(data.staffWritableModules) &&
+             data.rulesRevision is int && data.rulesRevision >= 1 && data.rulesRevision <= 1000000 &&
+             data.policyNotes is string && data.policyNotes.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation Helper: CloudUserPermission
+    function isValidCloudUserPermission(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.memberEmail is string && data.memberEmail.size() >= 3 && data.memberEmail.size() <= 200 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             isValidRoleId(data.roleId) &&
+             data.roleTier is string && data.roleTier in ['EXECUTIVE_ADMIN', 'OFFICER', 'STAFF'] &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 24 &&
+             isValidModuleKeyList(data.allowedModules) &&
+             data.canApprove is bool &&
+             data.canExportReports is bool &&
+             data.activeStatus is string && data.activeStatus in ['ACTIVE', 'RESTRICTED', 'SUSPENDED'] &&
+             data.assignedBy is string && data.assignedBy.size() >= 1 && data.assignedBy.size() <= 120 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. User Workspace Profile (/users/{userId})
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'roleId', 'departmentCode', 'languageCode', 'darkMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'roleId', 'departmentCode', 'languageCode', 'darkMode', 'createdAt', 'updatedAt']) &&
+                       isValidUserWorkspaceProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserWorkspaceProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'roleId', 'departmentCode', 'languageCode', 'darkMode', 'updatedAt']);
+
+      allow delete: if false;
+
+      // 2. Append-Only Immutable Audit Logs (/users/{userId}/auditLogs/{logId})
+      match /auditLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'actor', 'role', 'action', 'target', 'scopeCheck', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'actor', 'role', 'action', 'target', 'scopeCheck', 'createdAt']) &&
+                         isValidCloudAuditLogEntry(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+
+      // 3. Cloud Approval Workflow Items (/users/{userId}/approvals/{approvalId})
+      match /approvals/{approvalId} {
+        allow get: if isOwner(userId) && isValidId(approvalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(approvalId) &&
+                         incoming().keys().hasAll(['userId', 'refCode', 'moduleName', 'title', 'requester', 'departmentCode', 'amountMlak', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'refCode', 'moduleName', 'title', 'requester', 'departmentCode', 'amountMlak', 'status', 'decisionComment', 'createdAt', 'updatedAt']) &&
+                         isValidCloudApprovalRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(approvalId) &&
+                         isValidCloudApprovalRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status in ['Pending', 'Returned'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionComment', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(approvalId);
+      }
+
+      // 4. Cloud Enterprise Tasks (/users/{userId}/tasks/{taskId})
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'departmentCode', 'assigneeName', 'dueDate', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'departmentCode', 'assigneeName', 'dueDate', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidCloudEnterpriseTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidCloudEnterpriseTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'departmentCode', 'assigneeName', 'dueDate', 'priority', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // 5. All 19 Enterprise Modules Real-Time State (/users/{userId}/modules/{moduleKey})
+      // Enforces Executive vs Officer vs Staff module access restrictions via /securityConfig/rbac_policy
+      match /modules/{moduleKey} {
+        allow get: if isOwner(userId) && isValidModuleKey(moduleKey) && canReadModuleByRole(userId, moduleKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidModuleKey(moduleKey) &&
+                         incoming().keys().hasAll(['userId', 'moduleKey', 'moduleNumber', 'moduleTitle', 'recordCount', 'lastAction', 'revision', 'payloadJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'moduleKey', 'moduleNumber', 'moduleTitle', 'recordCount', 'lastAction', 'revision', 'payloadJson', 'createdAt', 'updatedAt']) &&
+                         isValidCloudModuleState(incoming(), userId, moduleKey) &&
+                         canWriteModuleByRole(userId, moduleKey);
+
+        allow update: if isOwner(userId) &&
+                         isValidModuleKey(moduleKey) &&
+                         isValidCloudModuleState(incoming(), userId, moduleKey) &&
+                         incoming().userId == existing().userId &&
+                         incoming().moduleKey == existing().moduleKey &&
+                         incoming().moduleNumber == existing().moduleNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().revision >= existing().revision &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['moduleTitle', 'recordCount', 'lastAction', 'revision', 'payloadJson', 'updatedAt']) &&
+                         canWriteModuleByRole(userId, moduleKey);
+
+        allow delete: if false;
+      }
+
+      // 6. Phase 0 Blueprint Deliverables A-R (/users/{userId}/blueprints/{deliverableCode})
+      match /blueprints/{deliverableCode} {
+        allow get: if isOwner(userId) && isValidDeliverableCode(deliverableCode);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidDeliverableCode(deliverableCode) &&
+                         incoming().keys().hasAll(['userId', 'deliverableCode', 'titleEn', 'titleLo', 'category', 'version', 'reviewStatus', 'bookmarked', 'signOffNotes', 'exportCount', 'sectionCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'deliverableCode', 'titleEn', 'titleLo', 'category', 'version', 'reviewStatus', 'bookmarked', 'signOffNotes', 'exportCount', 'lastExportSha256', 'sectionCount', 'createdAt', 'updatedAt']) &&
+                         isValidCloudBlueprintDeliverable(incoming(), userId, deliverableCode);
+
+        allow update: if isOwner(userId) &&
+                         isValidDeliverableCode(deliverableCode) &&
+                         isValidCloudBlueprintDeliverable(incoming(), userId, deliverableCode) &&
+                         incoming().userId == existing().userId &&
+                         incoming().deliverableCode == existing().deliverableCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().exportCount >= existing().exportCount &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reviewStatus', 'bookmarked', 'signOffNotes', 'exportCount', 'lastExportSha256', 'version', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // 7. Automated Daily Backup Schedule & Data Retention Policy (/users/{userId}/backupPolicy/{policyId})
+      match /backupPolicy/{policyId} {
+        allow get: if isOwner(userId) && policyId == 'default';
+        allow list: if false;
+
+        allow create: if isOwner(userId) &&
+                         policyId == 'default' &&
+                         incoming().keys().hasAll([
+                           'userId', 'dailyBackupEnabled', 'scheduleHour', 'scheduleMinute',
+                           'wifiOnly', 'includeBlueprints', 'backupRetentionDays', 'maxSnapshotsRetained',
+                           'auditLogRetentionDays', 'approvalRetentionDays', 'taskRetentionDays',
+                           'autoPurgeExpired', 'legalHoldEnabled', 'complianceTier', 'lastPurgeSummary',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dailyBackupEnabled', 'scheduleHour', 'scheduleMinute',
+                           'wifiOnly', 'includeBlueprints', 'backupRetentionDays', 'maxSnapshotsRetained',
+                           'auditLogRetentionDays', 'approvalRetentionDays', 'taskRetentionDays',
+                           'autoPurgeExpired', 'legalHoldEnabled', 'complianceTier', 'lastPurgeSummary',
+                           'lastBackupRunAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudBackupRetentionPolicy(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         policyId == 'default' &&
+                         isValidCloudBackupRetentionPolicy(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dailyBackupEnabled', 'scheduleHour', 'scheduleMinute',
+                           'wifiOnly', 'includeBlueprints', 'backupRetentionDays', 'maxSnapshotsRetained',
+                           'auditLogRetentionDays', 'approvalRetentionDays', 'taskRetentionDays',
+                           'autoPurgeExpired', 'legalHoldEnabled', 'complianceTier', 'lastPurgeSummary',
+                           'lastBackupRunAt', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+
+      // 8. Cloud Backup Snapshots Vault (/users/{userId}/backups/{backupId})
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(backupId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'triggerType', 'status', 'moduleCount', 'blueprintCount',
+                           'totalRecords', 'payloadSizeBytes', 'checksumSha256', 'retentionDays',
+                           'expiresAtEpochMs', 'legalHold', 'manifestJson', 'notes',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'triggerType', 'status', 'moduleCount', 'blueprintCount',
+                           'totalRecords', 'payloadSizeBytes', 'checksumSha256', 'retentionDays',
+                           'expiresAtEpochMs', 'legalHold', 'manifestJson', 'notes',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudBackupSnapshot(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(backupId) &&
+                         isValidCloudBackupSnapshot(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().triggerType == existing().triggerType &&
+                         incoming().moduleCount == existing().moduleCount &&
+                         incoming().blueprintCount == existing().blueprintCount &&
+                         incoming().totalRecords == existing().totalRecords &&
+                         incoming().payloadSizeBytes == existing().payloadSizeBytes &&
+                         incoming().checksumSha256 == existing().checksumSha256 &&
+                         incoming().retentionDays == existing().retentionDays &&
+                         incoming().expiresAtEpochMs == existing().expiresAtEpochMs &&
+                         incoming().manifestJson == existing().manifestJson &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['legalHold', 'status', 'notes', 'updatedAt']);
+
+        // Server-enforced Legal Hold: snapshots with legalHold == true cannot be deleted until unlocked
+        allow delete: if isOwner(userId) && isValidId(backupId) && existing().legalHold == false;
+      }
+
+      // 9. Firestore RBAC Security Rules Policy Configuration (/users/{userId}/securityConfig/{configId})
+      match /securityConfig/{configId} {
+        allow get: if isOwner(userId) && configId == 'rbac_policy';
+        allow list: if false;
+
+        allow create: if isOwner(userId) &&
+                         configId == 'rbac_policy' &&
+                         incoming().keys().hasAll([
+                           'userId', 'enforceRoleRestrictions', 'strictExecutiveWriteOnly',
+                           'requireMfaForSensitiveModules', 'allowStaffExportReports',
+                           'executiveOnlyModules', 'staffReadableModules', 'staffWritableModules',
+                           'rulesRevision', 'policyNotes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'enforceRoleRestrictions', 'strictExecutiveWriteOnly',
+                           'requireMfaForSensitiveModules', 'allowStaffExportReports',
+                           'executiveOnlyModules', 'staffReadableModules', 'staffWritableModules',
+                           'rulesRevision', 'policyNotes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudRbacSecurityPolicy(incoming(), userId) &&
+                         canManageSecurityPolicies(userId);
+
+        allow update: if isOwner(userId) &&
+                         configId == 'rbac_policy' &&
+                         isValidCloudRbacSecurityPolicy(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().rulesRevision >= existing().rulesRevision &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'enforceRoleRestrictions', 'strictExecutiveWriteOnly',
+                           'requireMfaForSensitiveModules', 'allowStaffExportReports',
+                           'executiveOnlyModules', 'staffReadableModules', 'staffWritableModules',
+                           'rulesRevision', 'policyNotes', 'updatedAt'
+                         ]) &&
+                         canManageSecurityPolicies(userId);
+
+        allow delete: if false;
+      }
+
+      // 10. Managed Enterprise User Permissions Directory (/users/{userId}/userPermissions/{memberId})
+      match /userPermissions/{memberId} {
+        allow get: if isOwner(userId) && isValidId(memberId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(memberId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'memberEmail', 'memberName', 'roleId', 'roleTier',
+                           'departmentCode', 'allowedModules', 'canApprove', 'canExportReports',
+                           'activeStatus', 'assignedBy', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'memberEmail', 'memberName', 'roleId', 'roleTier',
+                           'departmentCode', 'allowedModules', 'canApprove', 'canExportReports',
+                           'activeStatus', 'assignedBy', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudUserPermission(incoming(), userId) &&
+                         canManageSecurityPolicies(userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(memberId) &&
+                         isValidCloudUserPermission(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().memberEmail == existing().memberEmail &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'memberName', 'roleId', 'roleTier', 'departmentCode',
+                           'allowedModules', 'canApprove', 'canExportReports',
+                           'activeStatus', 'assignedBy', 'updatedAt'
+                         ]) &&
+                         canManageSecurityPolicies(userId);
+
+        allow delete: if isOwner(userId) && isValidId(memberId) && canManageSecurityPolicies(userId);
+      }
+    }
+  }
+}

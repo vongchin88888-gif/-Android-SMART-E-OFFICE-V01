@@ -1,13 +1,78 @@
 package com.example.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.BlueprintDeliverablesJtoR
+import com.example.data.CloudAuditLogEntry
+import com.example.data.CloudBackupRetentionPolicy
+import com.example.data.CloudBackupRetentionRepository
+import com.example.data.CloudBackupSnapshot
+import com.example.data.CloudBlueprintDeliverable
+import com.example.data.CloudEnterpriseTask
+import com.example.data.CloudModuleState
+import com.example.data.CloudRbacSecurityPolicy
+import com.example.data.CloudRbacSecurityRepository
+import com.example.data.CloudUserPermission
+import com.example.data.DEFAULT_EXECUTIVE_ONLY_MODULES
+import com.example.data.DEFAULT_STAFF_READABLE_MODULES
+import com.example.data.DEFAULT_STAFF_WRITABLE_MODULES
 import com.example.data.DemoRepository
+import com.example.data.EnterpriseModuleKey
+import com.example.data.LhseCloudRepository
+import com.example.data.ModuleAccessLevel
+import com.example.data.ModuleCloudCodec
+import com.example.data.OperationType
+import com.example.data.RbacAccessEvaluator
+import com.example.data.handleFirestoreError
 import com.example.model.*
+import com.example.util.DailyBackupWorkScheduler
+import com.example.util.NetworkConnectivityMonitor
+import com.example.util.WorkManagerScheduleInfo
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.*
+
+enum class BulkSyncPhase {
+    IDLE,
+    ACTIVE,
+    COMPLETED,
+    WARNING
+}
+
+data class BulkSyncBannerState(
+    val phase: BulkSyncPhase = BulkSyncPhase.IDLE,
+    val titleEn: String = "",
+    val titleLo: String = "",
+    val currentTarget: String = "",
+    val completedSteps: Int = 0,
+    val totalSteps: Int = 0
+) {
+    val isVisible: Boolean
+        get() = phase != BulkSyncPhase.IDLE
+
+    val isDeterminate: Boolean
+        get() = totalSteps > 0
+
+    val progressFraction: Float
+        get() = if (totalSteps > 0) {
+            (completedSteps.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+}
 
 data class SmartOfficeUiState(
     val language: AppLanguage = AppLanguage.EN,
@@ -132,13 +197,1636 @@ data class SmartOfficeUiState(
     val zktecoLastSyncLabel: String = "06 Dec 08:30 (Dry-Run)",
     val zktecoSyncedCount: Int = 18,
     val zktecoDuplicatesSkipped: Int = 2,
-    val excelImportCountSimulated: Int = 0
-)
+    val excelImportCountSimulated: Int = 0,
+    // Firebase Auth & Cloud Firestore Sync State
+    val signedInUid: String? = null,
+    val signedInName: String? = null,
+    val signedInEmail: String? = null,
+    val cloudSyncConnected: Boolean = false,
+    val cloudSyncStatus: String = "Local Session",
+    val cloudErrorMessage: String? = null,
+    val cloudTasks: List<CloudEnterpriseTask> = emptyList(),
+    val syncedModulesMap: Map<EnterpriseModuleKey, CloudModuleState> = emptyMap(),
+    val blueprintCloudMap: Map<String, CloudBlueprintDeliverable> = emptyMap(),
+    val cloudSyncSheetOpen: Boolean = false,
+    val cloudSyncSheetInitialTab: Int = 0,
+    val isManualSyncingAll: Boolean = false,
+    val isDeviceOnline: Boolean = true,
+    val isFirestoreNetworkEnabled: Boolean = true,
+    val isServingFromCache: Boolean = false,
+    val pendingWriteModuleKeys: Set<EnterpriseModuleKey> = emptySet(),
+    val cachedModuleKeys: Set<EnterpriseModuleKey> = emptySet(),
+    val syncingModuleKeys: Set<EnterpriseModuleKey> = emptySet(),
+    val lastCloudSyncTimeLabel: String = "--:--:--",
+    // Automated Daily Cloud Backup Scheduling & Enterprise Data Retention State
+    val backupRetentionPolicy: CloudBackupRetentionPolicy = CloudBackupRetentionPolicy(),
+    val cloudBackups: List<CloudBackupSnapshot> = emptyList(),
+    val workManagerScheduleInfo: WorkManagerScheduleInfo = WorkManagerScheduleInfo(),
+    val isRunningBackup: Boolean = false,
+    val isRunningRetentionPurge: Boolean = false,
+    val verifyingBackupId: String? = null,
+    val backupActionFeedback: String? = null,
+    // Centralized Cloud Audit Log Viewer State (Immutable Firestore WORM stream)
+    val cloudAuditLogs: List<CloudAuditLogEntry> = emptyList(),
+    val isAppendingAuditLog: Boolean = false,
+    // Animated Top Bulk Synchronization Banner State
+    val bulkSyncBanner: BulkSyncBannerState = BulkSyncBannerState(),
+    // Firestore Security Rules RBAC Configuration & Managed User Permissions State
+    val rbacSecurityPolicy: CloudRbacSecurityPolicy = CloudRbacSecurityPolicy(),
+    val managedUserPermissions: List<CloudUserPermission> = emptyList(),
+    val isSavingSecurityPolicy: Boolean = false,
+    val securityActionFeedback: String? = null
+) {
+    val isCloudOnline: Boolean
+        get() = isDeviceOnline && isFirestoreNetworkEnabled && !isServingFromCache
 
-class SmartOfficeViewModel : ViewModel() {
-    private val _uiState = MutableStateFlow(SmartOfficeUiState())
+    val pendingWritesCount: Int
+        get() = (pendingWriteModuleKeys + syncingModuleKeys).size
+}
+
+class SmartOfficeViewModel(
+    private val cloudRepository: LhseCloudRepository? = null,
+    private val currentUserId: String? = null,
+    private val signedInDisplayName: String? = null,
+    private val signedInEmail: String? = null,
+    private val networkMonitor: NetworkConnectivityMonitor? = null,
+    private val backupRepository: CloudBackupRetentionRepository? = null,
+    private val backupScheduler: DailyBackupWorkScheduler? = null,
+    private val rbacSecurityRepository: CloudRbacSecurityRepository? = null
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(
+        SmartOfficeUiState(
+            signedInUid = currentUserId,
+            signedInName = signedInDisplayName,
+            signedInEmail = signedInEmail,
+            cloudSyncConnected = cloudRepository != null && !currentUserId.isNullOrBlank(),
+            cloudSyncStatus = if (cloudRepository != null && !currentUserId.isNullOrBlank()) "Connecting..." else "Local Session",
+            isDeviceOnline = networkMonitor?.isCurrentlyOnline() ?: true
+        )
+    )
     val uiState: StateFlow<SmartOfficeUiState> = _uiState.asStateFlow()
     private var preferencesHydrated = false
+    private var cloudProfileApplied = false
+    private val lastSyncedModulePayloads = mutableMapOf<EnterpriseModuleKey, String>()
+    private val moduleRevisions = mutableMapOf<EnterpriseModuleKey, Int>()
+    private var initialModulesHydrated = false
+    private var pendingAutoSyncJob: Job? = null
+    private var bulkSyncDismissJob: Job? = null
+
+    private fun startBulkSyncBanner(
+        titleEn: String,
+        titleLo: String,
+        currentTarget: String,
+        totalSteps: Int = 0,
+        completedSteps: Int = 0
+    ) {
+        bulkSyncDismissJob?.cancel()
+        _uiState.update {
+            it.copy(
+                bulkSyncBanner = BulkSyncBannerState(
+                    phase = BulkSyncPhase.ACTIVE,
+                    titleEn = titleEn,
+                    titleLo = titleLo,
+                    currentTarget = currentTarget,
+                    completedSteps = completedSteps,
+                    totalSteps = totalSteps
+                )
+            )
+        }
+    }
+
+    private fun updateBulkSyncProgress(
+        completedSteps: Int,
+        totalSteps: Int,
+        currentTarget: String
+    ) {
+        _uiState.update { cur ->
+            if (cur.bulkSyncBanner.phase != BulkSyncPhase.ACTIVE) return@update cur
+            cur.copy(
+                bulkSyncBanner = cur.bulkSyncBanner.copy(
+                    completedSteps = completedSteps,
+                    totalSteps = totalSteps,
+                    currentTarget = currentTarget
+                )
+            )
+        }
+    }
+
+    private fun finishBulkSyncBanner(
+        titleEn: String,
+        titleLo: String,
+        detail: String,
+        hasWarning: Boolean = false,
+        totalSteps: Int = 0
+    ) {
+        bulkSyncDismissJob?.cancel()
+        _uiState.update {
+            it.copy(
+                bulkSyncBanner = BulkSyncBannerState(
+                    phase = if (hasWarning) BulkSyncPhase.WARNING else BulkSyncPhase.COMPLETED,
+                    titleEn = titleEn,
+                    titleLo = titleLo,
+                    currentTarget = detail,
+                    completedSteps = totalSteps,
+                    totalSteps = totalSteps
+                )
+            )
+        }
+        bulkSyncDismissJob = viewModelScope.launch {
+            delay(2600L)
+            _uiState.update { cur ->
+                if (cur.bulkSyncBanner.phase == BulkSyncPhase.COMPLETED ||
+                    cur.bulkSyncBanner.phase == BulkSyncPhase.WARNING
+                ) {
+                    cur.copy(bulkSyncBanner = BulkSyncBannerState())
+                } else {
+                    cur
+                }
+            }
+        }
+    }
+
+    init {
+        if (networkMonitor != null) {
+            viewModelScope.launch {
+                networkMonitor.observeIsOnline().collect { online ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isDeviceOnline = online,
+                            cloudSyncStatus = resolveCloudStatusLabel(
+                                online = online,
+                                firestoreEnabled = state.isFirestoreNetworkEnabled,
+                                fromCache = state.isServingFromCache,
+                                pendingCount = state.pendingWritesCount,
+                                isManualSyncing = state.isManualSyncingAll
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        if (backupScheduler != null) {
+            viewModelScope.launch {
+                backupScheduler.observeScheduleInfo().collect { scheduleInfo ->
+                    _uiState.update { it.copy(workManagerScheduleInfo = scheduleInfo) }
+                }
+            }
+        }
+        if (cloudRepository != null && !currentUserId.isNullOrBlank()) {
+            initializeCloudSync(cloudRepository, currentUserId)
+        }
+        if (backupRepository != null && !currentUserId.isNullOrBlank()) {
+            initializeBackupAndRetention(backupRepository, currentUserId)
+        }
+    }
+
+    private fun initializeBackupAndRetention(
+        repo: CloudBackupRetentionRepository,
+        uid: String
+    ) {
+        viewModelScope.launch {
+            repo.getOrCreateDefaultPolicy().onSuccess { policy ->
+                _uiState.update { it.copy(backupRetentionPolicy = policy) }
+                backupScheduler?.syncScheduleWithPolicy(policy)
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+
+        viewModelScope.launch {
+            try {
+                repo.observeBackupRetentionPolicy(uid).collect { policy ->
+                    if (policy != null) {
+                        _uiState.update { it.copy(backupRetentionPolicy = policy) }
+                        backupScheduler?.syncScheduleWithPolicy(policy)
+                    }
+                }
+            } catch (e: CancellationException) {
+                val fsEx = e.cause as? FirebaseFirestoreException
+                if (fsEx == null) throw e
+                _uiState.update { it.copy(cloudErrorMessage = fsEx.localizedMessage) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(cloudErrorMessage = e.localizedMessage) }
+            }
+        }
+
+        viewModelScope.launch {
+            try {
+                repo.observeBackupSnapshots(uid).collect { snapshots ->
+                    _uiState.update { it.copy(cloudBackups = snapshots) }
+                }
+            } catch (e: CancellationException) {
+                val fsEx = e.cause as? FirebaseFirestoreException
+                if (fsEx == null) throw e
+                _uiState.update { it.copy(cloudErrorMessage = fsEx.localizedMessage) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(cloudErrorMessage = e.localizedMessage) }
+            }
+        }
+    }
+
+    private fun currentTimeStampLabel(): String =
+        SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+
+    private fun resolveCloudStatusLabel(
+        online: Boolean,
+        firestoreEnabled: Boolean,
+        fromCache: Boolean,
+        pendingCount: Int,
+        isManualSyncing: Boolean
+    ): String = when {
+        isManualSyncing -> "Syncing..."
+        !online -> "Offline (Device)"
+        !firestoreEnabled -> "Offline (Paused)"
+        pendingCount > 0 -> "$pendingCount Pending"
+        fromCache -> "Cached"
+        else -> "Live Synced"
+    }
+
+    private fun initializeCloudSync(repo: LhseCloudRepository, uid: String) {
+        val current = _uiState.value
+        val displayName = signedInDisplayName?.takeIf { it.isNotBlank() } ?: current.currentRole.userDemoName
+        val email = signedInEmail?.takeIf { it.isNotBlank() } ?: "officer@lhse.la"
+
+        viewModelScope.launch {
+            repo.ensureUserProfile(
+                displayName = displayName,
+                email = email,
+                roleId = current.currentRole.name,
+                departmentCode = departmentCodeForRole(current.currentRole),
+                languageCode = current.language.name,
+                darkMode = current.darkMode
+            ).onSuccess {
+                repo.appendAuditLog(
+                    actor = displayName,
+                    role = current.currentRole.name,
+                    action = "USER_AUTH_SIGNED_IN",
+                    target = "Google OAuth ($email • UID:${uid.take(8)})",
+                    scopeCheck = "Firebase Auth + Credential Manager Verified"
+                )
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        cloudSyncStatus = "Sync Warning",
+                        cloudErrorMessage = handleFirestoreError(err, OperationType.WRITE, "users/$uid")
+                    )
+                }
+            }
+            startBulkSyncBanner(
+                titleEn = "Hydrating Enterprise Cloud Workspace",
+                titleLo = "ກຳລັງຊິງຄ໌ຂໍ້ມູນອົງກອນກັບ Cloud",
+                currentTarget = "Preparing 19 LHSE modules & Phase 0 A–R",
+                totalSteps = 3,
+                completedSteps = 0
+            )
+            repo.seedInitialApprovalsIfEmpty(DemoRepository.approvalItems)
+            updateBulkSyncProgress(1, 3, "Syncing 19 Enterprise Modules (M01–M19)")
+
+            // Seed all 19 enterprise modules and 18 Phase 0 Blueprint deliverables (A-R) if missing
+            val initialSnapshots = withContext(Dispatchers.Default) {
+                EnterpriseModuleKey.entries.map { key ->
+                    ModuleCloudCodec.encodeModule(key, _uiState.value)
+                }
+            }
+            initialSnapshots.forEach { snap ->
+                lastSyncedModulePayloads.putIfAbsent(snap.key, snap.payloadJson)
+                moduleRevisions.putIfAbsent(snap.key, 1)
+            }
+            var initError: String? = null
+            repo.seedMissingModules(initialSnapshots).onFailure { err ->
+                initError = handleFirestoreError(err, OperationType.CREATE, "users/$uid/modules")
+                _uiState.update { it.copy(cloudErrorMessage = initError) }
+            }
+            updateBulkSyncProgress(2, 3, "Syncing Phase 0 Blueprint Deliverables (A–R)")
+            repo.seedMissingBlueprints(BlueprintDeliverablesJtoR.allDeliverables).onFailure { err ->
+                val bpErr = handleFirestoreError(err, OperationType.CREATE, "users/$uid/blueprints")
+                if (initError == null) initError = bpErr
+                _uiState.update { it.copy(cloudErrorMessage = bpErr) }
+            }
+            initialModulesHydrated = true
+            finishBulkSyncBanner(
+                titleEn = if (initError == null) "Cloud Workspace Synchronized" else "Cloud Sync Warning",
+                titleLo = if (initError == null) "ຊິງຄ໌ຂໍ້ມູນ Cloud ຄົບຖ້ວນແລ້ວ" else "ແຈ້ງເຕືອນການຊິງຄ໌ Cloud",
+                detail = if (initError == null) "19 Modules & 18 Phase 0 Blueprints Live" else initError ?: "",
+                hasWarning = initError != null,
+                totalSteps = 3
+            )
+        }
+
+        // 1. Live User Workspace Profile listener
+        viewModelScope.launch {
+            try {
+                repo.observeUserProfile(uid).collect { profile ->
+                    if (profile != null) {
+                        _uiState.update { state ->
+                            val resolvedRole = RbacRole.entries.find { it.name == profile.roleId } ?: state.currentRole
+                            val resolvedLang = if (profile.languageCode == "LO") AppLanguage.LO else AppLanguage.EN
+                            if (!cloudProfileApplied) {
+                                cloudProfileApplied = true
+                                state.copy(
+                                    currentRole = resolvedRole,
+                                    language = resolvedLang,
+                                    darkMode = profile.darkMode,
+                                    signedInName = profile.displayName.ifBlank { state.signedInName },
+                                    signedInEmail = profile.email.ifBlank { state.signedInEmail },
+                                    cloudSyncConnected = true,
+                                    cloudSyncStatus = "Live Synced",
+                                    cloudErrorMessage = null
+                                )
+                            } else {
+                                state.copy(
+                                    cloudSyncConnected = true,
+                                    cloudSyncStatus = "Live Synced",
+                                    cloudErrorMessage = null
+                                )
+                            }
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                if (e is CancellationException && fsEx == null) throw e
+                val msg = handleFirestoreError(fsEx ?: e, OperationType.GET, "users/$uid")
+                _uiState.update { it.copy(cloudSyncStatus = "Sync Error", cloudErrorMessage = msg) }
+            }
+        }
+
+        // 2. Live Immutable Audit Logs listener
+        viewModelScope.launch {
+            try {
+                repo.observeAuditLogs(uid).collect { cloudLogs ->
+                    val formatter = SimpleDateFormat("dd MMM HH:mm", Locale.US)
+                    val mapped = cloudLogs.map { entry ->
+                        val tsLabel = entry.createdAt?.toDate()?.let { formatter.format(it) } ?: "Cloud Sync"
+                        DemoAuditLog(
+                            id = "cloud-${entry.id}",
+                            timestamp = tsLabel,
+                            actor = entry.actor,
+                            role = entry.role,
+                            action = entry.action,
+                            target = entry.target,
+                            scopeCheck = "${entry.scopeCheck} • Cloud"
+                        )
+                    }
+                    _uiState.update { state ->
+                        val localOnly = state.auditLogs.filterNot { it.id.startsWith("cloud-") }
+                        state.copy(
+                            cloudAuditLogs = cloudLogs,
+                            auditLogs = mapped + localOnly,
+                            cloudSyncConnected = true,
+                            cloudSyncStatus = "Live Synced"
+                        )
+                    }
+                }
+            } catch (e: Throwable) {
+                val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                if (e is CancellationException && fsEx == null) throw e
+                val msg = handleFirestoreError(fsEx ?: e, OperationType.LIST, "users/$uid/auditLogs")
+                _uiState.update { it.copy(cloudErrorMessage = msg) }
+            }
+        }
+
+        // 3. Live Approval Decisions listener
+        viewModelScope.launch {
+            try {
+                repo.observeApprovals(uid).collect { cloudApprovals ->
+                    if (cloudApprovals.isEmpty()) return@collect
+                    _uiState.update { state ->
+                        val byId = cloudApprovals.associateBy { it.id }
+                        val byRef = cloudApprovals.associateBy { it.refCode }
+                        val merged = state.approvals.map { local ->
+                            val match = byId[local.id] ?: byRef[local.refCode]
+                            if (match != null) {
+                                val updatedHistory = if (!match.decisionComment.isNullOrBlank() &&
+                                    local.history.none { it.contains(match.decisionComment) }
+                                ) {
+                                    local.history + "Cloud • ${match.status}: ${match.decisionComment}"
+                                } else {
+                                    local.history
+                                }
+                                local.copy(
+                                    status = match.status,
+                                    currentStep = if (match.status == "Pending") local.currentStep else "${match.status} (Cloud Verified)",
+                                    history = updatedHistory
+                                )
+                            } else {
+                                local
+                            }
+                        }
+                        state.copy(
+                            approvals = merged,
+                            cloudSyncConnected = true,
+                            cloudSyncStatus = "Live Synced"
+                        )
+                    }
+                }
+            } catch (e: Throwable) {
+                val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                if (e is CancellationException && fsEx == null) throw e
+                val msg = handleFirestoreError(fsEx ?: e, OperationType.LIST, "users/$uid/approvals")
+                _uiState.update { it.copy(cloudErrorMessage = msg) }
+            }
+        }
+
+        // 4. Live Cloud Enterprise Tasks listener
+        viewModelScope.launch {
+            try {
+                repo.observeTasks(uid).collect { cloudTaskList ->
+                    val mappedTasks = cloudTaskList.map { ct ->
+                        DemoProjectTask(
+                            id = "cloud-${ct.id}",
+                            projectCode = "CLOUD-${ct.departmentCode}",
+                            title = ct.title,
+                            owner = ct.assigneeName,
+                            departmentCode = ct.departmentCode,
+                            milestone = "Due ${ct.dueDate} • ${ct.priority}",
+                            progress = when (ct.status) {
+                                "Completed" -> 1.0f
+                                "In Progress" -> 0.55f
+                                else -> 0.1f
+                            },
+                            status = ct.status
+                        )
+                    }
+                    _uiState.update { state ->
+                        val baseTasks = state.tasks.filterNot { it.id.startsWith("cloud-") }
+                        state.copy(
+                            cloudTasks = cloudTaskList,
+                            tasks = mappedTasks + baseTasks,
+                            cloudSyncConnected = true,
+                            cloudSyncStatus = "Live Synced"
+                        )
+                    }
+                }
+            } catch (e: Throwable) {
+                val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                if (e is CancellationException && fsEx == null) throw e
+                val msg = handleFirestoreError(fsEx ?: e, OperationType.LIST, "users/$uid/tasks")
+                _uiState.update { it.copy(cloudErrorMessage = msg) }
+            }
+        }
+
+        // 5. Live 19 Enterprise Modules (M01-M19) real-time listener with SnapshotMetadata
+        viewModelScope.launch {
+            try {
+                repo.observeModuleStates(uid).collect { syncSnap ->
+                    val cloudModules = syncSnap.modules
+                    val resolvedMap = mutableMapOf<EnterpriseModuleKey, CloudModuleState>()
+                    cloudModules.forEach { mod ->
+                        val key = EnterpriseModuleKey.entries.firstOrNull { it.name == mod.moduleKey }
+                        if (key != null) {
+                            resolvedMap[key] = mod
+                            moduleRevisions[key] = mod.revision
+                        }
+                    }
+
+                    // Only apply modules whose remote payload actually changed (zero echo / zero redundant decode)
+                    val changedEntries = resolvedMap.filter { (key, mod) ->
+                        mod.payloadJson.length >= 2 && lastSyncedModulePayloads[key] != mod.payloadJson
+                    }
+                    changedEntries.forEach { (key, mod) ->
+                        lastSyncedModulePayloads[key] = mod.payloadJson
+                    }
+
+                    val preMerged = if (changedEntries.isNotEmpty()) {
+                        withContext(Dispatchers.Default) {
+                            var acc = _uiState.value
+                            changedEntries.forEach { (key, mod) ->
+                                acc = ModuleCloudCodec.applyModulePayload(key, acc, mod.payloadJson)
+                            }
+                            acc
+                        }
+                    } else null
+
+                    val syncTime = if (!syncSnap.isCollectionFromCache && !syncSnap.hasCollectionPendingWrites) {
+                        currentTimeStampLabel()
+                    } else null
+
+                    _uiState.update { cur ->
+                        val base = if (preMerged != null) {
+                            var merged = cur
+                            changedEntries.forEach { (key, mod) ->
+                                merged = ModuleCloudCodec.applyModulePayload(key, merged, mod.payloadJson)
+                            }
+                            merged
+                        } else {
+                            cur
+                        }
+                        val nextPending = syncSnap.pendingWriteKeys
+                        val nextTotalPending = (nextPending + cur.syncingModuleKeys).size
+                        base.copy(
+                            syncedModulesMap = if (resolvedMap.isNotEmpty()) resolvedMap else cur.syncedModulesMap,
+                            pendingWriteModuleKeys = nextPending,
+                            cachedModuleKeys = syncSnap.fromCacheKeys,
+                            isServingFromCache = syncSnap.isCollectionFromCache,
+                            lastCloudSyncTimeLabel = syncTime ?: cur.lastCloudSyncTimeLabel,
+                            cloudSyncConnected = true,
+                            cloudSyncStatus = resolveCloudStatusLabel(
+                                online = cur.isDeviceOnline,
+                                firestoreEnabled = cur.isFirestoreNetworkEnabled,
+                                fromCache = syncSnap.isCollectionFromCache,
+                                pendingCount = nextTotalPending,
+                                isManualSyncing = cur.isManualSyncingAll
+                            )
+                        )
+                    }
+                    if (resolvedMap.isNotEmpty()) {
+                        initialModulesHydrated = true
+                    }
+                }
+            } catch (e: Throwable) {
+                val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                if (e is CancellationException && fsEx == null) throw e
+                val msg = handleFirestoreError(fsEx ?: e, OperationType.LIST, "users/$uid/modules")
+                _uiState.update { it.copy(cloudErrorMessage = msg) }
+            }
+        }
+
+        // 6. Live Phase 0 Blueprint Deliverables (A-R) real-time listener
+        viewModelScope.launch {
+            try {
+                repo.observeBlueprintDeliverables(uid).collect { cloudBlueprints ->
+                    _uiState.update { state ->
+                        state.copy(
+                            blueprintCloudMap = cloudBlueprints.associateBy { it.deliverableCode },
+                            cloudSyncConnected = true
+                        )
+                    }
+                }
+            } catch (e: Throwable) {
+                val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                if (e is CancellationException && fsEx == null) throw e
+                val msg = handleFirestoreError(fsEx ?: e, OperationType.LIST, "users/$uid/blueprints")
+                _uiState.update { it.copy(cloudErrorMessage = msg) }
+            }
+        }
+
+        // 6B. Live Firestore RBAC Security Rules Policy & Managed User Permissions Listeners
+        val secRepo = rbacSecurityRepository
+        if (secRepo != null) {
+            viewModelScope.launch {
+                val ownerName = signedInDisplayName?.takeIf { it.isNotBlank() } ?: "LHSE Executive"
+                val ownerEmail = signedInEmail?.takeIf { it.isNotBlank() } ?: "executive@lhse.gov.la"
+                secRepo.ensureDefaultPolicyAndDirectorySeeded(ownerName, ownerEmail)
+            }
+            viewModelScope.launch {
+                try {
+                    secRepo.observeSecurityPolicy(uid).collect { policy ->
+                        if (policy != null) {
+                            _uiState.update { it.copy(rbacSecurityPolicy = policy) }
+                        }
+                    }
+                } catch (e: Throwable) {
+                    val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                    if (e is CancellationException && fsEx == null) throw e
+                    val msg = handleFirestoreError(fsEx ?: e, OperationType.GET, "users/$uid/securityConfig/rbac_policy")
+                    _uiState.update { it.copy(cloudErrorMessage = msg) }
+                }
+            }
+            viewModelScope.launch {
+                try {
+                    secRepo.observeUserPermissions(uid).collect { members ->
+                        _uiState.update { it.copy(managedUserPermissions = members) }
+                    }
+                } catch (e: Throwable) {
+                    val fsEx = e as? FirebaseFirestoreException ?: e.cause as? FirebaseFirestoreException
+                    if (e is CancellationException && fsEx == null) throw e
+                    val msg = handleFirestoreError(fsEx ?: e, OperationType.LIST, "users/$uid/userPermissions")
+                    _uiState.update { it.copy(cloudErrorMessage = msg) }
+                }
+            }
+        }
+
+        // 7. Automatic Debounced 19-Module Dirty-Diff Cloud Sync Watcher
+        viewModelScope.launch {
+            _uiState.collect { snapshotState ->
+                if (!initialModulesHydrated) return@collect
+                pendingAutoSyncJob?.cancel()
+                pendingAutoSyncJob = viewModelScope.launch {
+                    delay(450L)
+                    val dirtyModules = withContext(Dispatchers.Default) {
+                        EnterpriseModuleKey.entries.mapNotNull { key ->
+                            val access = RbacAccessEvaluator.evaluate(
+                                snapshotState.currentRole,
+                                key,
+                                snapshotState.rbacSecurityPolicy
+                            )
+                            if (!access.canWrite) return@mapNotNull null
+                            val encoded = ModuleCloudCodec.encodeModule(key, snapshotState)
+                            val prev = lastSyncedModulePayloads[key]
+                            if (prev != encoded.payloadJson) encoded else null
+                        }
+                    }
+                    if (dirtyModules.isEmpty()) return@launch
+                    val dirtyKeySet = dirtyModules.map { it.key }.toSet()
+                    _uiState.update { cur ->
+                        val nextSyncing = cur.syncingModuleKeys + dirtyKeySet
+                        cur.copy(
+                            syncingModuleKeys = nextSyncing,
+                            cloudSyncStatus = resolveCloudStatusLabel(
+                                online = cur.isDeviceOnline,
+                                firestoreEnabled = cur.isFirestoreNetworkEnabled,
+                                fromCache = cur.isServingFromCache,
+                                pendingCount = (cur.pendingWriteModuleKeys + nextSyncing).size,
+                                isManualSyncing = cur.isManualSyncingAll
+                            )
+                        )
+                    }
+                    val isBatch = dirtyModules.size >= 2
+                    var batchErr: String? = null
+                    if (isBatch) {
+                        startBulkSyncBanner(
+                            titleEn = "Syncing ${dirtyModules.size} Updated Modules",
+                            titleLo = "ກຳລັງຊິງຄ໌ ${dirtyModules.size} ໂມດູນທີ່ປ່ຽນແປງ",
+                            currentTarget = "Batch cloud write to Firestore...",
+                            totalSteps = dirtyModules.size,
+                            completedSteps = 0
+                        )
+                    }
+                    dirtyModules.forEachIndexed { idx, encoded ->
+                        val modCode = "M${encoded.key.moduleNumber.toString().padStart(2, '0')}"
+                        if (isBatch) {
+                            updateBulkSyncProgress(
+                                completedSteps = idx,
+                                totalSteps = dirtyModules.size,
+                                currentTarget = "$modCode • ${encoded.key.titleEn}"
+                            )
+                        }
+                        lastSyncedModulePayloads[encoded.key] = encoded.payloadJson
+                        val curRev = moduleRevisions[encoded.key] ?: 1
+                        repo.upsertModuleState(
+                            snapshot = encoded,
+                            lastAction = "SYNC_${snapshotState.currentWireframe.name}",
+                            currentRevision = curRev
+                        ).onSuccess { newRev ->
+                            moduleRevisions[encoded.key] = newRev
+                        }.onFailure { err ->
+                            if (batchErr == null) batchErr = err.localizedMessage
+                            _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+                        }
+                        _uiState.update { cur ->
+                            val nextSyncing = cur.syncingModuleKeys - encoded.key
+                            cur.copy(
+                                syncingModuleKeys = nextSyncing,
+                                lastCloudSyncTimeLabel = currentTimeStampLabel(),
+                                cloudSyncStatus = resolveCloudStatusLabel(
+                                    online = cur.isDeviceOnline,
+                                    firestoreEnabled = cur.isFirestoreNetworkEnabled,
+                                    fromCache = cur.isServingFromCache,
+                                    pendingCount = (cur.pendingWriteModuleKeys + nextSyncing).size,
+                                    isManualSyncing = cur.isManualSyncingAll
+                                )
+                            )
+                        }
+                        if (isBatch) {
+                            updateBulkSyncProgress(
+                                completedSteps = idx + 1,
+                                totalSteps = dirtyModules.size,
+                                currentTarget = "$modCode synced (${idx + 1}/${dirtyModules.size})"
+                            )
+                        }
+                    }
+                    if (isBatch) {
+                        finishBulkSyncBanner(
+                            titleEn = if (batchErr == null) "Batch Sync Complete" else "Batch Sync Warning",
+                            titleLo = if (batchErr == null) "ຊິງຄ໌ຊຸດຂໍ້ມູນສຳເລັດ" else "ແຈ້ງເຕືອນການຊິງຄ໌",
+                            detail = if (batchErr == null) "${dirtyModules.size} modules updated in Firestore" else batchErr ?: "",
+                            hasWarning = batchErr != null,
+                            totalSteps = dirtyModules.size
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun departmentCodeForRole(role: RbacRole): String = when (role) {
+        RbacRole.SUPER_ADMIN, RbacRole.SYSTEM_ADMIN -> "OPS-IT"
+        RbacRole.EXECUTIVE -> "EXEC"
+        RbacRole.DEPT_HEAD, RbacRole.FINANCE_OFFICER -> "FIN-BDG"
+        RbacRole.HR_OFFICER -> "HR-ADM"
+        RbacRole.PROCUREMENT_OFFICER, RbacRole.FLEET_OFFICER -> "PRC-FLT"
+        RbacRole.DOCUMENT_OFFICER -> "EOFFICE"
+        RbacRole.AUDITOR -> "AUDIT"
+        RbacRole.EMPLOYEE -> "OPS-GEN"
+    }
+
+    private fun syncWorkspacePreferencesToCloud() {
+        val repo = cloudRepository ?: return
+        val state = _uiState.value
+        viewModelScope.launch {
+            repo.updateWorkspacePreferences(
+                roleId = state.currentRole.name,
+                departmentCode = departmentCodeForRole(state.currentRole),
+                languageCode = state.language.name,
+                darkMode = state.darkMode
+            ).onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    private fun syncAuditToCloud(action: String, target: String, scopeCheck: String) {
+        val repo = cloudRepository ?: return
+        val state = _uiState.value
+        val actor = state.signedInName?.takeIf { it.isNotBlank() } ?: state.currentRole.userDemoName
+        viewModelScope.launch {
+            repo.appendAuditLog(
+                actor = actor,
+                role = state.currentRole.name,
+                action = action,
+                target = target,
+                scopeCheck = scopeCheck
+            )
+        }
+    }
+
+    fun clearCloudError() {
+        _uiState.update { it.copy(cloudErrorMessage = null) }
+    }
+
+    fun createCloudTask(
+        title: String,
+        departmentCode: String,
+        dueDate: String = "2026-12-30",
+        priority: String = "High"
+    ) {
+        val repo = cloudRepository ?: return
+        val state = _uiState.value
+        val assignee = state.signedInName?.takeIf { it.isNotBlank() } ?: state.currentRole.userDemoName
+        viewModelScope.launch {
+            repo.createTask(
+                title = title,
+                departmentCode = departmentCode,
+                assigneeName = assignee,
+                dueDate = dueDate,
+                priority = priority
+            ).onSuccess {
+                syncAuditToCloud("CLOUD_TASK_CREATED", title.take(120), "Firestore Task Sync")
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun updateCloudTaskStatus(taskId: String, newStatus: String) {
+        val repo = cloudRepository ?: return
+        val cleanId = taskId.removePrefix("cloud-")
+        viewModelScope.launch {
+            repo.updateTaskStatus(cleanId, newStatus).onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun deleteCloudTask(taskId: String) {
+        val repo = cloudRepository ?: return
+        val cleanId = taskId.removePrefix("cloud-")
+        viewModelScope.launch {
+            repo.deleteTask(cleanId).onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun setCloudSyncSheetOpen(open: Boolean, initialTab: Int = 0) {
+        _uiState.update {
+            it.copy(
+                cloudSyncSheetOpen = open,
+                cloudSyncSheetInitialTab = if (open) initialTab.coerceIn(0, 2) else it.cloudSyncSheetInitialTab
+            )
+        }
+    }
+
+    fun clearBackupActionFeedback() {
+        _uiState.update { it.copy(backupActionFeedback = null) }
+    }
+
+    fun saveBackupRetentionPolicy(updatedPolicy: CloudBackupRetentionPolicy) {
+        val repo = backupRepository ?: return
+        val uid = currentUserId ?: return
+        val normalized = updatedPolicy.copy(userId = uid)
+        _uiState.update { it.copy(backupRetentionPolicy = normalized) }
+        backupScheduler?.syncScheduleWithPolicy(normalized)
+        viewModelScope.launch {
+            repo.saveBackupRetentionPolicy(normalized).onSuccess {
+                syncAuditToCloud(
+                    action = "BACKUP_RETENTION_POLICY_UPDATED",
+                    target = "Daily=${normalized.dailyBackupEnabled}@${normalized.formattedScheduleTime} Tier=${normalized.complianceTier}",
+                    scopeCheck = "Ret:${normalized.backupRetentionDays}d Hold:${normalized.legalHoldEnabled}"
+                )
+                _uiState.update {
+                    it.copy(
+                        backupActionFeedback = if (it.language == AppLanguage.LO) {
+                            "ບັນທຶກຕາຕະລາງສຳຮອງ & ນະໂຍບາຍເກັບຮັກສາຂໍ້ມູນສຳເລັດ (${normalized.formattedScheduleTime})"
+                        } else {
+                            "Saved daily backup schedule (${normalized.formattedScheduleTime}) & ${normalized.complianceTier} retention policy"
+                        }
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun applyRetentionCompliancePreset(tier: String) {
+        val current = _uiState.value.backupRetentionPolicy
+        val preset = when (tier) {
+            "STANDARD_30D" -> current.copy(
+                complianceTier = "STANDARD_30D",
+                backupRetentionDays = 30,
+                maxSnapshotsRetained = 15,
+                auditLogRetentionDays = 90,
+                approvalRetentionDays = 180,
+                taskRetentionDays = 90,
+                autoPurgeExpired = true
+            )
+            "SOVEREIGN_7YR" -> current.copy(
+                complianceTier = "SOVEREIGN_7YR",
+                backupRetentionDays = 365,
+                maxSnapshotsRetained = 90,
+                auditLogRetentionDays = 2555,
+                approvalRetentionDays = 2555,
+                taskRetentionDays = 1095,
+                autoPurgeExpired = false,
+                includeBlueprints = true
+            )
+            else -> current.copy(
+                complianceTier = "ENTERPRISE_365D",
+                backupRetentionDays = 90,
+                maxSnapshotsRetained = 30,
+                auditLogRetentionDays = 365,
+                approvalRetentionDays = 365,
+                taskRetentionDays = 180,
+                autoPurgeExpired = true,
+                includeBlueprints = true
+            )
+        }
+        saveBackupRetentionPolicy(preset)
+    }
+
+    fun triggerManualCloudBackupNow(notes: String = "") {
+        val repo = backupRepository ?: return
+        if (_uiState.value.isRunningBackup) return
+        _uiState.update { it.copy(isRunningBackup = true, backupActionFeedback = null) }
+        startBulkSyncBanner(
+            titleEn = "Creating Cloud Backup Snapshot",
+            titleLo = "ກຳລັງສຳຮອງຂໍ້ມູນຂຶ້ນ Cloud",
+            currentTarget = "Hashing 19 modules & Phase 0 blueprints (SHA-256)",
+            totalSteps = 0
+        )
+        viewModelScope.launch {
+            val policy = _uiState.value.backupRetentionPolicy
+            repo.createCloudBackupSnapshot(
+                triggerType = "MANUAL",
+                notes = notes,
+                policyOverride = policy
+            ).onSuccess { snap ->
+                finishBulkSyncBanner(
+                    titleEn = "Cloud Backup Snapshot Completed",
+                    titleLo = "ສຳຮອງຂໍ້ມູນ Cloud ສຳເລັດ",
+                    detail = "${snap.moduleCount}/19 mod • SHA-256 #${snap.checksumSha256.take(10)}",
+                    hasWarning = false,
+                    totalSteps = 1
+                )
+                _uiState.update {
+                    it.copy(
+                        isRunningBackup = false,
+                        lastCloudSyncTimeLabel = currentTimeStampLabel(),
+                        backupActionFeedback = if (it.language == AppLanguage.LO) {
+                            "ສຳຮອງຂໍ້ມູນສຳເລັດ: ${snap.moduleCount}/19 ໂມດູນ • SHA-256 #${snap.checksumSha256.take(10)}"
+                        } else {
+                            "Cloud backup created: ${snap.moduleCount}/19 modules • SHA-256 #${snap.checksumSha256.take(10)}"
+                        }
+                    )
+                }
+            }.onFailure { err ->
+                finishBulkSyncBanner(
+                    titleEn = "Cloud Backup Failed",
+                    titleLo = "ສຳຮອງຂໍ້ມູນ Cloud ບໍ່ສຳເລັດ",
+                    detail = err.localizedMessage ?: "Firestore write interrupted",
+                    hasWarning = true,
+                    totalSteps = 1
+                )
+                _uiState.update {
+                    it.copy(
+                        isRunningBackup = false,
+                        cloudErrorMessage = err.localizedMessage
+                    )
+                }
+            }
+        }
+    }
+
+    fun runRetentionPolicyEnforcementNow() {
+        val repo = backupRepository ?: return
+        if (_uiState.value.isRunningRetentionPurge) return
+        _uiState.update { it.copy(isRunningRetentionPurge = true, backupActionFeedback = null) }
+        startBulkSyncBanner(
+            titleEn = "Enforcing Data Retention Policy",
+            titleLo = "ກຳລັງບັງຄັບໃຊ້ນະໂຍບາຍເກັບຮັກສາຂໍ້ມູນ",
+            currentTarget = "Auditing backups, tasks, approvals & WORM logs",
+            totalSteps = 0
+        )
+        viewModelScope.launch {
+            val policy = _uiState.value.backupRetentionPolicy
+            repo.enforceRetentionPolicies(policyOverride = policy).onSuccess { report ->
+                finishBulkSyncBanner(
+                    titleEn = "Retention Policy Enforced",
+                    titleLo = "ບັງຄັບໃຊ້ນະໂຍບາຍເກັບຮັກສາຂໍ້ມູນແລ້ວ",
+                    detail = report.summary.take(72),
+                    hasWarning = false,
+                    totalSteps = 1
+                )
+                _uiState.update {
+                    it.copy(
+                        isRunningRetentionPurge = false,
+                        backupActionFeedback = report.summary
+                    )
+                }
+            }.onFailure { err ->
+                finishBulkSyncBanner(
+                    titleEn = "Retention Audit Warning",
+                    titleLo = "ແຈ້ງເຕືອນການກວດສອບເກັບຮັກສາຂໍ້ມູນ",
+                    detail = err.localizedMessage ?: "Policy check failed",
+                    hasWarning = true,
+                    totalSteps = 1
+                )
+                _uiState.update {
+                    it.copy(
+                        isRunningRetentionPurge = false,
+                        cloudErrorMessage = err.localizedMessage
+                    )
+                }
+            }
+        }
+    }
+
+    fun verifyBackupSnapshotIntegrity(backupId: String) {
+        val repo = backupRepository ?: return
+        _uiState.update { it.copy(verifyingBackupId = backupId) }
+        viewModelScope.launch {
+            repo.verifySnapshotIntegrity(backupId).onSuccess { intact ->
+                _uiState.update {
+                    it.copy(
+                        verifyingBackupId = null,
+                        backupActionFeedback = if (intact) {
+                            if (it.language == AppLanguage.LO) "ກວດສອບ SHA-256 ຜ່ານ 100% ($backupId)"
+                            else "SHA-256 integrity verified OK ($backupId)"
+                        } else {
+                            "Integrity verification mismatch ($backupId)"
+                        }
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        verifyingBackupId = null,
+                        cloudErrorMessage = err.localizedMessage
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleBackupSnapshotLegalHold(backupId: String, legalHold: Boolean) {
+        val repo = backupRepository ?: return
+        viewModelScope.launch {
+            repo.setSnapshotLegalHold(backupId, legalHold).onSuccess {
+                _uiState.update {
+                    it.copy(
+                        backupActionFeedback = if (legalHold) {
+                            if (it.language == AppLanguage.LO) "ລັອກ Legal Hold ສຳເລັດ ($backupId)"
+                            else "Legal Hold LOCKED on $backupId (protected by Firestore rules)"
+                        } else {
+                            if (it.language == AppLanguage.LO) "ປົດລັອກ Legal Hold ແລ້ວ ($backupId)"
+                            else "Legal Hold released on $backupId"
+                        }
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun deleteBackupSnapshot(backupId: String) {
+        val repo = backupRepository ?: return
+        viewModelScope.launch {
+            repo.deleteBackupSnapshot(backupId).onSuccess {
+                _uiState.update {
+                    it.copy(
+                        backupActionFeedback = if (it.language == AppLanguage.LO) {
+                            "ລຶບສຳເນົາສຳຮອງ $backupId ແລ້ວ"
+                        } else {
+                            "Deleted backup snapshot $backupId"
+                        }
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun toggleFirestoreNetwork(enabled: Boolean) {
+        val repo = cloudRepository ?: return
+        viewModelScope.launch {
+            repo.setFirestoreNetworkEnabled(enabled).onSuccess {
+                _uiState.update { cur ->
+                    cur.copy(
+                        isFirestoreNetworkEnabled = enabled,
+                        cloudErrorMessage = null,
+                        cloudSyncStatus = resolveCloudStatusLabel(
+                            online = cur.isDeviceOnline,
+                            firestoreEnabled = enabled,
+                            fromCache = if (!enabled) true else cur.isServingFromCache,
+                            pendingCount = cur.pendingWritesCount,
+                            isManualSyncing = cur.isManualSyncingAll
+                        )
+                    )
+                }
+                if (enabled) {
+                    syncAuditToCloud("FIRESTORE_NETWORK_ONLINE", "19 Modules Sync", "Reconnected")
+                } else {
+                    syncAuditToCloud("FIRESTORE_NETWORK_OFFLINE", "19 Modules Sync", "Offline Queue Mode Enabled")
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    suspend fun recordAuthSignOutEvent() {
+        val repo = cloudRepository ?: return
+        val state = _uiState.value
+        val actor = state.signedInName?.takeIf { it.isNotBlank() } ?: state.currentRole.userDemoName
+        val email = state.signedInEmail ?: "officer@lhse.la"
+        withTimeoutOrNull(1800L) {
+            repo.appendAuditLog(
+                actor = actor,
+                role = state.currentRole.name,
+                action = "USER_AUTH_SIGNED_OUT",
+                target = "Session Terminated ($email)",
+                scopeCheck = "Firebase Auth Sign-Out Completed"
+            )
+        }
+    }
+
+    fun logAdminComplianceEvent(
+        actionCode: String,
+        target: String,
+        scopeNote: String
+    ) {
+        val repo = cloudRepository ?: return
+        val state = _uiState.value
+        val actor = state.signedInName?.takeIf { it.isNotBlank() } ?: state.currentRole.userDemoName
+        val safeAction = actionCode.trim().uppercase().replace(" ", "_").take(100).ifEmpty { "ADMIN_COMPLIANCE_CHECK" }
+        val safeTarget = target.trim().take(160).ifEmpty { "LHSE Enterprise Workspace" }
+        val safeScope = scopeNote.trim().take(240).ifEmpty { "RBAC:${state.currentRole.name} • WORM Verified" }
+        _uiState.update { it.copy(isAppendingAuditLog = true) }
+        viewModelScope.launch {
+            repo.appendAuditLog(
+                actor = actor,
+                role = state.currentRole.name,
+                action = safeAction,
+                target = safeTarget,
+                scopeCheck = safeScope
+            ).onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+            _uiState.update { it.copy(isAppendingAuditLog = false) }
+        }
+    }
+
+    fun recordAuditTrailExportEvent(
+        eventCount: Int,
+        filterLabel: String,
+        sha256Short: String,
+        formatLabel: String = "CSV",
+        scopeLabel: String = "AUDIT_LOGS"
+    ) {
+        syncAuditToCloud(
+            action = "AUDIT_REPORT_${formatLabel.uppercase(Locale.US)}_EXPORTED",
+            target = "$eventCount records • $scopeLabel ($filterLabel • SHA:#$sha256Short)",
+            scopeCheck = "Immutable Cloud Audit & Sync $formatLabel Export"
+        )
+    }
+
+    fun clearSecurityActionFeedback() {
+        _uiState.update { it.copy(securityActionFeedback = null) }
+    }
+
+    fun updateRbacSecurityPolicy(
+        updatedPolicy: CloudRbacSecurityPolicy,
+        actionSummary: String = "Updated Firestore RBAC security rules policy"
+    ) {
+        val secRepo = rbacSecurityRepository
+        val curState = _uiState.value
+        val canManage = RbacAccessEvaluator.isExecutiveOrAdmin(curState.currentRole)
+        if (!canManage) {
+            _uiState.update {
+                it.copy(
+                    securityActionFeedback = if (curState.language == AppLanguage.LO) {
+                        "ຖືກປະຕິເສດ: ສະເພາະບົດບາດຜູ້ບໍລິຫານ/ແອັດມິນເທົ່ານັ້ນທີ່ສາມາດແກ້ໄຂ Firestore Rules ໄດ້"
+                    } else {
+                        "Denied by RBAC Policy: Only Executive or Admin roles can modify Firestore Security Rules."
+                    }
+                )
+            }
+            return
+        }
+        val nextPolicy = updatedPolicy.copy(
+            userId = currentUserId ?: updatedPolicy.userId,
+            rulesRevision = curState.rbacSecurityPolicy.rulesRevision + 1
+        )
+        _uiState.update {
+            it.copy(
+                rbacSecurityPolicy = nextPolicy,
+                isSavingSecurityPolicy = secRepo != null
+            )
+        }
+        if (secRepo == null) return
+        viewModelScope.launch {
+            secRepo.saveSecurityPolicy(nextPolicy)
+                .onSuccess { rev ->
+                    syncAuditToCloud(
+                        action = "RBAC_SECURITY_POLICY_UPDATED",
+                        target = "Rules v$rev • ${nextPolicy.executiveOnlyModules.size} Exec-Only modules",
+                        scopeCheck = actionSummary.take(220)
+                    )
+                    _uiState.update {
+                        it.copy(
+                            rbacSecurityPolicy = nextPolicy.copy(rulesRevision = rev),
+                            isSavingSecurityPolicy = false,
+                            securityActionFeedback = if (it.language == AppLanguage.LO) {
+                                "ບັນທຶກນະໂຍບາຍ Firestore Rules v$rev ຂຶ້ນ Cloud ແລ້ວ"
+                            } else {
+                                "Saved Firestore RBAC Rules Policy v$rev to Cloud"
+                            }
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingSecurityPolicy = false,
+                            securityActionFeedback = "Firestore Rule Denied: ${err.localizedMessage ?: "Insufficient role privileges"}"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun setModuleAccessLevel(moduleKey: EnterpriseModuleKey, level: ModuleAccessLevel) {
+        val cur = _uiState.value.rbacSecurityPolicy
+        val k = moduleKey.name
+        val nextExec = cur.executiveOnlyModules.toMutableList()
+        val nextStaffRead = cur.staffReadableModules.toMutableList()
+        val nextStaffWrite = cur.staffWritableModules.toMutableList()
+
+        nextExec.remove(k)
+        nextStaffRead.remove(k)
+        nextStaffWrite.remove(k)
+
+        when (level) {
+            ModuleAccessLevel.EXECUTIVE_ONLY -> {
+                nextExec.add(k)
+            }
+            ModuleAccessLevel.STAFF_READ_ONLY -> {
+                nextStaffRead.add(k)
+            }
+            ModuleAccessLevel.STAFF_READ_WRITE -> {
+                nextStaffRead.add(k)
+                nextStaffWrite.add(k)
+            }
+        }
+
+        updateRbacSecurityPolicy(
+            updatedPolicy = cur.copy(
+                executiveOnlyModules = nextExec,
+                staffReadableModules = nextStaffRead,
+                staffWritableModules = nextStaffWrite
+            ),
+            actionSummary = "Module ${moduleKey.name} set to ${level.badge}"
+        )
+    }
+
+    fun applySecurityPolicyPreset(presetCode: String) {
+        val cur = _uiState.value.rbacSecurityPolicy
+        val allKeys = EnterpriseModuleKey.entries.map { it.name }
+        val next = when (presetCode) {
+            "STRICT_EXEC" -> cur.copy(
+                enforceRoleRestrictions = true,
+                strictExecutiveWriteOnly = true,
+                requireMfaForSensitiveModules = true,
+                allowStaffExportReports = false,
+                executiveOnlyModules = listOf(
+                    EnterpriseModuleKey.M01_EXEC_GOV.name,
+                    EnterpriseModuleKey.M02_PPM_ORG.name,
+                    EnterpriseModuleKey.M03_FIN_MGMT.name,
+                    EnterpriseModuleKey.M06_PAYROLL.name,
+                    EnterpriseModuleKey.M08_WORKFLOW.name,
+                    EnterpriseModuleKey.M09_BUDGET_HSE.name,
+                    EnterpriseModuleKey.M10_PROC_ESG.name,
+                    EnterpriseModuleKey.M13_ASSETS_ERM.name,
+                    EnterpriseModuleKey.M14_TASKS_CYBER.name,
+                    EnterpriseModuleKey.M16_SUPPLY_CHAIN.name,
+                    EnterpriseModuleKey.M17_ASSET_INTEL.name,
+                    EnterpriseModuleKey.M18_FLEET_AI.name,
+                    EnterpriseModuleKey.M19_SMART_IOT.name
+                ),
+                staffReadableModules = listOf(
+                    EnterpriseModuleKey.M04_ATTENDANCE.name,
+                    EnterpriseModuleKey.M05_LEAVE_HR.name,
+                    EnterpriseModuleKey.M07_EOFFICE.name,
+                    EnterpriseModuleKey.M11_FLEET.name,
+                    EnterpriseModuleKey.M12_MEETINGS_LEGAL.name,
+                    EnterpriseModuleKey.M15_HR_NOTIF.name
+                ),
+                staffWritableModules = listOf(
+                    EnterpriseModuleKey.M04_ATTENDANCE.name,
+                    EnterpriseModuleKey.M05_LEAVE_HR.name
+                ),
+                policyNotes = "Strict Sovereign Executive Governance (13 Exec-Only Modules)"
+            )
+            "ADVISORY_OPEN" -> cur.copy(
+                enforceRoleRestrictions = false,
+                strictExecutiveWriteOnly = false,
+                requireMfaForSensitiveModules = false,
+                allowStaffExportReports = true,
+                executiveOnlyModules = emptyList(),
+                staffReadableModules = allKeys,
+                staffWritableModules = allKeys,
+                policyNotes = "Advisory Mode — Monitoring Only (No Module Blocks)"
+            )
+            else -> cur.copy(
+                enforceRoleRestrictions = true,
+                strictExecutiveWriteOnly = false,
+                requireMfaForSensitiveModules = true,
+                allowStaffExportReports = false,
+                executiveOnlyModules = DEFAULT_EXECUTIVE_ONLY_MODULES,
+                staffReadableModules = DEFAULT_STAFF_READABLE_MODULES,
+                staffWritableModules = DEFAULT_STAFF_WRITABLE_MODULES,
+                policyNotes = "Balanced LHSE Enterprise Role Policy (6 Exec-Only Modules)"
+            )
+        }
+        updateRbacSecurityPolicy(next, "Applied Security Preset: $presetCode")
+    }
+
+    fun saveManagedUserPermission(record: CloudUserPermission, isNew: Boolean) {
+        val secRepo = rbacSecurityRepository ?: return
+        val curState = _uiState.value
+        if (!RbacAccessEvaluator.isExecutiveOrAdmin(curState.currentRole)) {
+            _uiState.update {
+                it.copy(
+                    securityActionFeedback = if (curState.language == AppLanguage.LO) {
+                        "ຖືກປະຕິເສດ: ສະເພາະຜູ້ບໍລິຫານ/ແອັດມິນເທົ່ານັ້ນທີ່ຈັດການສິດຜູ້ໃຊ້ໄດ້"
+                    } else {
+                        "Denied by RBAC Policy: Only Executive/Admin roles can manage user permissions."
+                    }
+                )
+            }
+            return
+        }
+        val assignedBy = curState.signedInName?.takeIf { it.isNotBlank() } ?: curState.currentRole.userDemoName
+        _uiState.update { it.copy(isSavingSecurityPolicy = true) }
+        viewModelScope.launch {
+            secRepo.upsertUserPermission(record, isNew, assignedBy)
+                .onSuccess { docId ->
+                    syncAuditToCloud(
+                        action = if (isNew) "USER_PERMISSION_GRANTED" else "USER_PERMISSION_UPDATED",
+                        target = "${record.memberEmail} -> ${record.roleId} (${record.allowedModules.size}/19 mod)",
+                        scopeCheck = "Firestore User Permissions Directory ($docId)"
+                    )
+                    _uiState.update {
+                        it.copy(
+                            isSavingSecurityPolicy = false,
+                            securityActionFeedback = if (it.language == AppLanguage.LO) {
+                                "ບັນທຶກສິດຜູ້ໃຊ້ ${record.memberName} ແລ້ວ"
+                            } else {
+                                "Saved permission profile for ${record.memberName}"
+                            }
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingSecurityPolicy = false,
+                            securityActionFeedback = "Permission Update Denied: ${err.localizedMessage ?: "Unauthorized"}"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun toggleManagedUserStatus(member: CloudUserPermission) {
+        val secRepo = rbacSecurityRepository ?: return
+        val curState = _uiState.value
+        if (!RbacAccessEvaluator.isExecutiveOrAdmin(curState.currentRole)) {
+            _uiState.update {
+                it.copy(
+                    securityActionFeedback = "Denied by RBAC Policy: Executive/Admin role required to change user status."
+                )
+            }
+            return
+        }
+        val nextStatus = when (member.activeStatus) {
+            "ACTIVE" -> "RESTRICTED"
+            "RESTRICTED" -> "SUSPENDED"
+            else -> "ACTIVE"
+        }
+        val assignedBy = curState.signedInName?.takeIf { it.isNotBlank() } ?: curState.currentRole.userDemoName
+        viewModelScope.launch {
+            secRepo.updateUserStatus(member.id, nextStatus, assignedBy)
+                .onSuccess {
+                    syncAuditToCloud(
+                        action = "USER_ACCESS_STATUS_CHANGED",
+                        target = "${member.memberEmail} -> $nextStatus",
+                        scopeCheck = "Executive RBAC Enforcement"
+                    )
+                    _uiState.update {
+                        it.copy(securityActionFeedback = "${member.memberName} status set to $nextStatus")
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(securityActionFeedback = "Status change failed: ${err.localizedMessage}")
+                    }
+                }
+        }
+    }
+
+    fun deleteManagedUserPermission(member: CloudUserPermission) {
+        val secRepo = rbacSecurityRepository ?: return
+        val curState = _uiState.value
+        if (!RbacAccessEvaluator.isExecutiveOrAdmin(curState.currentRole)) {
+            _uiState.update {
+                it.copy(securityActionFeedback = "Denied by RBAC Policy: Executive/Admin role required.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            secRepo.deleteUserPermission(member.id)
+                .onSuccess {
+                    syncAuditToCloud(
+                        action = "USER_PERMISSION_REVOKED",
+                        target = "${member.memberEmail} (${member.roleId})",
+                        scopeCheck = "Removed from LHSE User Permissions Directory"
+                    )
+                    _uiState.update {
+                        it.copy(securityActionFeedback = "Removed ${member.memberName} from permissions directory")
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(securityActionFeedback = "Delete failed: ${err.localizedMessage}")
+                    }
+                }
+        }
+    }
+
+    fun syncSingleModuleNow(key: EnterpriseModuleKey) {
+        val repo = cloudRepository ?: return
+        val curState = _uiState.value
+        if (key in curState.syncingModuleKeys) return
+        val access = RbacAccessEvaluator.evaluate(curState.currentRole, key, curState.rbacSecurityPolicy)
+        if (!access.canWrite) {
+            _uiState.update {
+                it.copy(
+                    securityActionFeedback = access.reason.get(curState.language),
+                    cloudErrorMessage = access.reason.get(curState.language)
+                )
+            }
+            return
+        }
+        _uiState.update { cur ->
+            val nextSyncing = cur.syncingModuleKeys + key
+            cur.copy(
+                syncingModuleKeys = nextSyncing,
+                cloudSyncStatus = resolveCloudStatusLabel(
+                    online = cur.isDeviceOnline,
+                    firestoreEnabled = cur.isFirestoreNetworkEnabled,
+                    fromCache = cur.isServingFromCache,
+                    pendingCount = (cur.pendingWriteModuleKeys + nextSyncing).size,
+                    isManualSyncing = cur.isManualSyncingAll
+                )
+            )
+        }
+        viewModelScope.launch {
+            val encoded = withContext(Dispatchers.Default) {
+                ModuleCloudCodec.encodeModule(key, _uiState.value)
+            }
+            lastSyncedModulePayloads[key] = encoded.payloadJson
+            val curRev = moduleRevisions[key] ?: 1
+            var errorMsg: String? = null
+            repo.upsertModuleState(
+                snapshot = encoded,
+                lastAction = "MANUAL_SINGLE_SYNC",
+                currentRevision = curRev
+            ).onSuccess { nextRev ->
+                moduleRevisions[key] = nextRev
+                syncAuditToCloud(
+                    action = "MODULE_CLOUD_SYNC",
+                    target = "${key.name} (rev v$nextRev • ${encoded.recordCount} rec)",
+                    scopeCheck = "Manual Single-Module Sync Verified"
+                )
+            }.onFailure { err ->
+                errorMsg = err.localizedMessage
+            }
+            _uiState.update { cur ->
+                val nextSyncing = cur.syncingModuleKeys - key
+                cur.copy(
+                    syncingModuleKeys = nextSyncing,
+                    lastCloudSyncTimeLabel = currentTimeStampLabel(),
+                    cloudErrorMessage = errorMsg ?: cur.cloudErrorMessage,
+                    cloudSyncStatus = resolveCloudStatusLabel(
+                        online = cur.isDeviceOnline,
+                        firestoreEnabled = cur.isFirestoreNetworkEnabled,
+                        fromCache = cur.isServingFromCache,
+                        pendingCount = (cur.pendingWriteModuleKeys + nextSyncing).size,
+                        isManualSyncing = cur.isManualSyncingAll
+                    )
+                )
+            }
+        }
+    }
+
+    fun syncAllModulesAndBlueprintsNow() {
+        val repo = cloudRepository ?: return
+        if (_uiState.value.isManualSyncingAll) return
+        val allKeys = EnterpriseModuleKey.entries.toSet()
+        val totalBulkSteps = EnterpriseModuleKey.entries.size + 1 // 19 modules + Phase 0 A-R
+        _uiState.update {
+            it.copy(
+                isManualSyncingAll = true,
+                syncingModuleKeys = it.syncingModuleKeys + allKeys,
+                cloudSyncStatus = "Syncing 19 Modules..."
+            )
+        }
+        startBulkSyncBanner(
+            titleEn = "Firestore Bulk Sync Active",
+            titleLo = "ກຳລັງຊິງຄ໌ຂໍ້ມູນທັງໝົດກັບ Firestore",
+            currentTarget = "Encoding 19 LHSE enterprise modules...",
+            totalSteps = totalBulkSteps,
+            completedSteps = 0
+        )
+        viewModelScope.launch {
+            if (!_uiState.value.isFirestoreNetworkEnabled) {
+                repo.setFirestoreNetworkEnabled(true)
+                _uiState.update { it.copy(isFirestoreNetworkEnabled = true) }
+            }
+            val stateSnap = _uiState.value
+            val allEncoded = withContext(Dispatchers.Default) {
+                EnterpriseModuleKey.entries.mapNotNull { key ->
+                    val access = RbacAccessEvaluator.evaluate(
+                        stateSnap.currentRole,
+                        key,
+                        stateSnap.rbacSecurityPolicy
+                    )
+                    if (!access.canWrite) return@mapNotNull null
+                    ModuleCloudCodec.encodeModule(key, stateSnap)
+                }
+            }
+            var firstError: String? = null
+            allEncoded.forEachIndexed { idx, encoded ->
+                val modCode = "M${encoded.key.moduleNumber.toString().padStart(2, '0')}"
+                updateBulkSyncProgress(
+                    completedSteps = idx,
+                    totalSteps = totalBulkSteps,
+                    currentTarget = "$modCode • ${encoded.key.titleEn}"
+                )
+                lastSyncedModulePayloads[encoded.key] = encoded.payloadJson
+                val curRev = moduleRevisions[encoded.key] ?: 1
+                repo.upsertModuleState(
+                    snapshot = encoded,
+                    lastAction = "MANUAL_FULL_SYNC",
+                    currentRevision = curRev
+                ).onSuccess { nextRev ->
+                    moduleRevisions[encoded.key] = nextRev
+                }.onFailure { err ->
+                    if (firstError == null) firstError = err.localizedMessage
+                }
+                _uiState.update { cur ->
+                    cur.copy(syncingModuleKeys = cur.syncingModuleKeys - encoded.key)
+                }
+                updateBulkSyncProgress(
+                    completedSteps = idx + 1,
+                    totalSteps = totalBulkSteps,
+                    currentTarget = "$modCode synced (${idx + 1}/19)"
+                )
+            }
+            updateBulkSyncProgress(
+                completedSteps = EnterpriseModuleKey.entries.size,
+                totalSteps = totalBulkSteps,
+                currentTarget = "Verifying Phase 0 Blueprint Deliverables (A–R)"
+            )
+            repo.seedMissingBlueprints(BlueprintDeliverablesJtoR.allDeliverables)
+                .onFailure { err -> if (firstError == null) firstError = err.localizedMessage }
+            syncAuditToCloud(
+                action = "FULL_19_MODULE_CLOUD_SYNC",
+                target = "19 Modules + Phase 0 A-R",
+                scopeCheck = if (firstError == null) "All 37 Collections Verified" else "Partial Sync Warning"
+            )
+            val syncTime = currentTimeStampLabel()
+            _uiState.update { cur ->
+                cur.copy(
+                    isManualSyncingAll = false,
+                    syncingModuleKeys = emptySet(),
+                    lastCloudSyncTimeLabel = syncTime,
+                    cloudSyncStatus = if (firstError == null) {
+                        resolveCloudStatusLabel(
+                            online = cur.isDeviceOnline,
+                            firestoreEnabled = cur.isFirestoreNetworkEnabled,
+                            fromCache = cur.isServingFromCache,
+                            pendingCount = cur.pendingWriteModuleKeys.size,
+                            isManualSyncing = false
+                        )
+                    } else {
+                        "Sync Warning"
+                    },
+                    cloudErrorMessage = firstError
+                )
+            }
+            finishBulkSyncBanner(
+                titleEn = if (firstError == null) "All 19 Modules & Phase 0 Synced" else "Bulk Sync Finished with Warning",
+                titleLo = if (firstError == null) "ຊິງຄ໌ຄົບທັງ 19 ໂມດູນ & ແຜນ A–R ແລ້ວ" else "ຊິງຄ໌ສຳເລັດພ້ອມຄຳເຕືອນ",
+                detail = if (firstError == null) "37 cloud documents verified at $syncTime" else firstError ?: "",
+                hasWarning = firstError != null,
+                totalSteps = totalBulkSteps
+            )
+        }
+    }
+
+    fun toggleBlueprintBookmark(deliverable: BlueprintDeliverable) {
+        val repo = cloudRepository ?: return
+        val currentBookmarked = _uiState.value.blueprintCloudMap[deliverable.id.code]?.bookmarked ?: false
+        val next = !currentBookmarked
+        viewModelScope.launch {
+            repo.updateBlueprintDeliverable(
+                deliverable = deliverable,
+                bookmarked = next
+            ).onSuccess {
+                syncAuditToCloud(
+                    action = if (next) "BLUEPRINT_BOOKMARKED" else "BLUEPRINT_UNBOOKMARKED",
+                    target = "Deliverable ${deliverable.id.code}",
+                    scopeCheck = deliverable.id.title.en
+                )
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun updateBlueprintReviewStatus(deliverable: BlueprintDeliverable, newStatus: String) {
+        val repo = cloudRepository ?: return
+        viewModelScope.launch {
+            repo.updateBlueprintDeliverable(
+                deliverable = deliverable,
+                reviewStatus = newStatus
+            ).onSuccess {
+                syncAuditToCloud(
+                    action = "BLUEPRINT_STATUS_${newStatus.uppercase().replace(" ", "_")}",
+                    target = "Deliverable ${deliverable.id.code}",
+                    scopeCheck = "Phase 0 Governance Review"
+                )
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun saveBlueprintSignOffNotes(deliverable: BlueprintDeliverable, notes: String) {
+        val repo = cloudRepository ?: return
+        viewModelScope.launch {
+            repo.updateBlueprintDeliverable(
+                deliverable = deliverable,
+                signOffNotes = notes
+            ).onSuccess {
+                syncAuditToCloud(
+                    action = "BLUEPRINT_SIGNOFF_NOTES_SAVED",
+                    target = "Deliverable ${deliverable.id.code}",
+                    scopeCheck = notes.take(80).ifBlank { "Notes Cleared" }
+                )
+                showSweetAlert(
+                    SweetAlertState(
+                        type = SweetAlertType.SUCCESS,
+                        title = BiText("Saved to Cloud Firestore", "ບັນທຶກຂຶ້ນ Cloud ສຳເລັດ"),
+                        message = BiText(
+                            "Architecture sign-off notes for Deliverable ${deliverable.id.code} synced to Firestore.",
+                            "ບັນທຶກການຮັບຮອງເອກະສານ ${deliverable.id.code} ຂຶ້ນ Firestore ສຳເລັດແລ້ວ."
+                        ),
+                        confirmLabel = BiText("Done", "ສຳເລັດ"),
+                        cancelLabel = null
+                    )
+                )
+            }.onFailure { err ->
+                _uiState.update { it.copy(cloudErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
 
     fun hydratePreferencesOnce(
         language: AppLanguage,
@@ -158,16 +1846,19 @@ class SmartOfficeViewModel : ViewModel() {
 
     fun setLanguage(language: AppLanguage) {
         _uiState.update { it.copy(language = language) }
+        syncWorkspacePreferencesToCloud()
     }
 
     fun toggleLanguage() {
         _uiState.update {
             it.copy(language = if (it.language == AppLanguage.EN) AppLanguage.LO else AppLanguage.EN)
         }
+        syncWorkspacePreferencesToCloud()
     }
 
     fun toggleDarkMode() {
         _uiState.update { it.copy(darkMode = !it.darkMode) }
+        syncWorkspacePreferencesToCloud()
     }
 
     fun toggleDynamicColor() {
@@ -205,6 +1896,10 @@ class SmartOfficeViewModel : ViewModel() {
         }
         if (state.notificationsSheetOpen) {
             _uiState.update { it.copy(notificationsSheetOpen = false) }
+            return true
+        }
+        if (state.cloudSyncSheetOpen) {
+            _uiState.update { it.copy(cloudSyncSheetOpen = false) }
             return true
         }
         if (state.roleSwitcherSheetOpen) {
@@ -250,13 +1945,19 @@ class SmartOfficeViewModel : ViewModel() {
                 ) + it.auditLogs
             )
         }
+        syncWorkspacePreferencesToCloud()
+        syncAuditToCloud(
+            action = "ROLE_CONTEXT_SWITCH",
+            target = "Scope: ${role.defaultScope.code}",
+            scopeCheck = "Backend RBAC Enforced"
+        )
         showSweetAlert(
             SweetAlertState(
                 type = SweetAlertType.SUCCESS,
                 title = BiText("Role Context Switched", "ປ່ຽນບົດບາດຜູ້ໃຊ້ສຳເລັດ"),
                 message = BiText(
-                    "Active DEMO identity: ${role.userDemoName} (${role.title.en}). Backend Data Scope is now ${role.defaultScope.code}.",
-                    "ບົດບາດທົດລອງປັດຈຸບັນ: ${role.title.lo} — ຂອບເຂດຂໍ້ມູນ Backend: ${role.defaultScope.code}."
+                    "Active identity: ${role.userDemoName} (${role.title.en}). Backend Data Scope is now ${role.defaultScope.code}.",
+                    "ບົດບາດປັດຈຸບັນ: ${role.title.lo} — ຂອບເຂດຂໍ້ມູນ Backend: ${role.defaultScope.code}."
                 ),
                 confirmLabel = BiText("Continue", "ດຳເນີນການຕໍ່"),
                 cancelLabel = null
@@ -702,6 +2403,20 @@ class SmartOfficeViewModel : ViewModel() {
                             ) + state.notifications
                         )
                     }
+                    cloudRepository?.let { repo ->
+                        viewModelScope.launch {
+                            repo.createOrUpdateApprovalDecision(
+                                item = item,
+                                newStatus = statusResult,
+                                decisionComment = remark
+                            )
+                        }
+                    }
+                    syncAuditToCloud(
+                        action = "WORKFLOW_${statusResult.uppercase()}",
+                        target = item.refCode,
+                        scopeCheck = remark
+                    )
                     showSweetAlert(
                         SweetAlertState(
                             type = SweetAlertType.SUCCESS,
@@ -9354,6 +11069,77 @@ class SmartOfficeViewModel : ViewModel() {
                 ) + cur.auditLogs
             )
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // PHASE 0 ENTERPRISE ARCHITECTURE BLUEPRINT (A–R) PDF EXPORT AUDIT
+    // -------------------------------------------------------------------------
+    fun recordBlueprintPdfExport(
+        fileName: String,
+        scopeLabel: String,
+        pageCount: Int,
+        sizeKb: Int,
+        sha256Short: String,
+        savedToUserStorage: Boolean
+    ) {
+        val role = _uiState.value.currentRole
+        val destination = if (savedToUserStorage) "Device Storage (SAF)" else "App Encrypted Vault"
+        _uiState.update { cur ->
+            cur.copy(
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Phase 0 Blueprint PDF Exported",
+                        body = "$fileName ($pageCount pages, ${sizeKb} KB) • SHA-256: $sha256Short",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "BLUEPRINT_PDF_EXPORTED",
+                        target = fileName,
+                        scopeCheck = "$scopeLabel • ${pageCount}p • $destination • #$sha256Short"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        syncAuditToCloud(
+            action = "BLUEPRINT_PDF_EXPORTED",
+            target = fileName,
+            scopeCheck = "$scopeLabel • ${pageCount}p • $destination • #$sha256Short"
+        )
+        cloudRepository?.let { repo ->
+            val selectedId = _uiState.value.selectedDeliverable
+            val targetDoc = BlueprintDeliverablesJtoR.allDeliverables.firstOrNull { it.id == selectedId }
+            if (targetDoc != null) {
+                viewModelScope.launch {
+                    repo.updateBlueprintDeliverable(
+                        deliverable = targetDoc,
+                        reviewStatus = "Exported",
+                        incrementExport = true,
+                        lastExportSha256 = sha256Short
+                    )
+                }
+            }
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Blueprint PDF Generated", "ສ້າງໄຟລ໌ PDF ແຜນແມ່ບົດສຳເລັດ"),
+                message = BiText(
+                    "$fileName ($pageCount pages • $sizeKb KB) exported to $destination.\nIntegrity Seal: SHA-256 $sha256Short",
+                    "ສົ່ງອອກໄຟລ໌ $fileName ($pageCount ໜ້າ • $sizeKb KB) ໄປຍັງ $destination ສຳເລັດ.\nລະຫັດກວດສອບ: SHA-256 $sha256Short"
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
     }
 }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.RbacAccessEvaluator
 import com.example.model.*
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.SweetAlertDialog
@@ -38,7 +39,10 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SmartOfficeAppShell(vm: SmartOfficeViewModel) {
+fun SmartOfficeAppShell(
+    vm: SmartOfficeViewModel,
+    onSignOut: () -> Unit = {}
+) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -48,6 +52,7 @@ fun SmartOfficeAppShell(vm: SmartOfficeViewModel) {
     val canHandleBack = state.globalSearchOpen ||
         state.notificationsSheetOpen ||
         state.roleSwitcherSheetOpen ||
+        state.cloudSyncSheetOpen ||
         state.workspaceMode == WorkspaceMode.BLUEPRINT ||
         state.navigationStack.isNotEmpty() ||
         state.currentWireframe != WireframeRoute.MASTER_DASHBOARD ||
@@ -143,7 +148,28 @@ fun SmartOfficeAppShell(vm: SmartOfficeViewModel) {
                     onDismissRequest = { vm.setRoleSwitcherOpen(false) },
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
-                    RoleSwitcherSheetContent(state = state, vm = vm)
+                    RoleSwitcherSheetContent(
+                        state = state,
+                        vm = vm,
+                        onSignOut = {
+                            vm.setRoleSwitcherOpen(false)
+                            onSignOut()
+                        }
+                    )
+                }
+            }
+
+            // Firebase Firestore 19-Module & Phase 0 Blueprint Cloud Sync Center Sheet
+            if (state.cloudSyncSheetOpen) {
+                ModalBottomSheet(
+                    onDismissRequest = { vm.setCloudSyncSheetOpen(false) },
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    CloudSyncCenterSheetContent(
+                        state = state,
+                        vm = vm,
+                        onDismiss = { vm.setCloudSyncSheetOpen(false) }
+                    )
                 }
             }
         }
@@ -190,14 +216,22 @@ private fun MainWorkspaceScaffold(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_lhse_emblem_1796545730763),
-                                contentDescription = stringResource(R.string.cd_lhse_emblem),
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                border = BorderStroke(1.dp, SovereignGoldBright.copy(alpha = 0.7f)),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_lhse_official_logo_1796970305696),
+                                    contentDescription = stringResource(R.string.cd_lhse_emblem),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(1.5.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                             Column {
                                 Text(
                                     text = "SMART-OFFICE",
@@ -319,10 +353,40 @@ private fun MainWorkspaceScaffold(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
+                            if (state.cloudSyncConnected) {
+                                Spacer(Modifier.width(8.dp))
+                                val syncedMods = state.syncedModulesMap.size
+                                val pendingCount = state.pendingWritesCount
+                                val (badgeLabel, badgeColor) = when {
+                                    !state.isDeviceOnline || !state.isFirestoreNetworkEnabled ->
+                                        (if (pendingCount > 0) "OFFLINE • ${pendingCount}P" else "OFFLINE") to CrimsonAlert
+                                    pendingCount > 0 -> "$pendingCount PENDING" to AmberWarning
+                                    state.isServingFromCache -> "CACHED $syncedMods/19" to AmberWarning
+                                    state.cloudErrorMessage != null -> "SYNC WARN" to AmberWarning
+                                    syncedMods > 0 -> "ONLINE • $syncedMods/19" to EmeraldOperational
+                                    else -> "ONLINE LIVE" to EmeraldOperational
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { vm.setCloudSyncSheetOpen(true) }
+                                        .testTag("cloud_sync_center_pill")
+                                ) {
+                                    StatusBadge(
+                                        text = badgeLabel,
+                                        toneColor = badgeColor
+                                    )
+                                }
+                            }
                         }
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                com.example.ui.components.FirestoreBulkSyncProgressBanner(
+                    banner = state.bulkSyncBanner,
+                    language = lang,
+                    onOpenSyncCenter = { vm.setCloudSyncSheetOpen(true) }
+                )
             }
         },
         bottomBar = {
@@ -381,50 +445,126 @@ private fun MainWorkspaceScaffold(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             if (state.workspaceMode == WorkspaceMode.BLUEPRINT) {
-                BlueprintHubScreen(
-                    selectedDeliverable = state.selectedDeliverable,
-                    lang = lang,
-                    onSelectDeliverable = { vm.selectDeliverable(it) },
-                    onOpenPrototype = { vm.navigateTo(it) }
-                )
+                BlueprintHubScreen(state = state, vm = vm)
             } else {
-                when (state.currentWireframe) {
-                    WireframeRoute.LOGIN -> LoginWireframeScreen(state, vm)
-                    WireframeRoute.MFA -> MfaWireframeScreen(state, vm)
-                    WireframeRoute.MASTER_DASHBOARD -> MasterDashboardScreen(state, vm)
-                    WireframeRoute.EXECUTIVE_GOVERNANCE -> ExecutiveGovernanceWireframeScreen(state, vm)
-                    WireframeRoute.PROJECT_PORTFOLIO -> ProjectPortfolioWireframeScreen(state, vm)
-                    WireframeRoute.FINANCIAL_MANAGEMENT -> FinancialManagementWireframeScreen(state, vm)
-                    WireframeRoute.ORGANIZATION -> OrganizationWireframeScreen(state, vm)
-                    WireframeRoute.EMPLOYEE_LIST -> EmployeeListWireframeScreen(state, vm)
-                    WireframeRoute.EMPLOYEE_PROFILE -> EmployeeProfileWireframeScreen(state, vm)
-                    WireframeRoute.ATTENDANCE -> AttendanceWireframeScreen(state, vm)
-                    WireframeRoute.LEAVE_HR -> LeaveHrWireframeScreen(state, vm)
-                    WireframeRoute.PAYROLL -> PayrollWireframeScreen(state, vm)
-                    WireframeRoute.HR_PAYROLL_HUB -> HrPayrollHubWireframeScreen(state, vm)
-                    WireframeRoute.EOFFICE_REGISTRY -> EOfficeRegistryWireframeScreen(state, vm)
-                    WireframeRoute.DOCUMENT_SIGNATURE -> DocumentSignatureWireframeScreen(state, vm)
-                    WireframeRoute.WORKFLOW_DESIGNER -> WorkflowDesignerWireframeScreen(state, vm)
-                    WireframeRoute.APPROVAL_INBOX -> ApprovalInboxWireframeScreen(state, vm)
-                    WireframeRoute.BUDGET -> BudgetWireframeScreen(state, vm)
-                    WireframeRoute.PROCUREMENT -> ProcurementWireframeScreen(state, vm)
-                    WireframeRoute.FLEET -> FleetWireframeScreen(state, vm)
-                    WireframeRoute.MEETING_ROOMS -> MeetingRoomsWireframeScreen(state, vm)
-                    WireframeRoute.ASSETS -> AssetRegistryWireframeScreen(state, vm)
-                    WireframeRoute.HSE_MANAGEMENT -> HseManagementWireframeScreen(state, vm)
-                    WireframeRoute.ESG_SUSTAINABILITY -> EsgSustainabilityWireframeScreen(state, vm)
-                    WireframeRoute.SUPPLY_CHAIN_LOGISTICS -> SupplyChainLogisticsWireframeScreen(state, vm)
-                    WireframeRoute.FLEET_AI_DISPATCH -> FleetAiDispatchWireframeScreen(state, vm)
-                    WireframeRoute.SMART_BUILDING_IOT -> SmartBuildingIotWireframeScreen(state, vm)
-                    WireframeRoute.TASKS_PROJECTS -> TasksProjectsWireframeScreen(state, vm)
-                    WireframeRoute.REPORTS -> ReportsWireframeScreen(state, vm)
-                    WireframeRoute.ASSET_INTELLIGENCE -> AssetIntelligenceWireframeScreen(state, vm)
-                    WireframeRoute.AI_ASSISTANT -> AiAssistantWireframeScreen(state, vm)
-                    WireframeRoute.SECURITY_RBAC -> SecurityRbacWireframeScreen(state, vm)
-                    WireframeRoute.LEGAL_COMPLIANCE -> LegalComplianceWireframeScreen(state, vm)
-                    WireframeRoute.ENTERPRISE_RISK -> EnterpriseRiskWireframeScreen(state, vm)
-                    WireframeRoute.IT_CYBER_OPS -> ItCyberSecurityWireframeScreen(state, vm)
-                    WireframeRoute.SYSTEM_ADMIN -> SystemAdminWireframeScreen(state, vm)
+                val gatedModuleKey = RbacAccessEvaluator.moduleKeyForRoute(state.currentWireframe)
+                val accessDecision = gatedModuleKey?.let {
+                    RbacAccessEvaluator.evaluate(state.currentRole, it, state.rbacSecurityPolicy)
+                }
+
+                if (gatedModuleKey != null && accessDecision != null && !accessDecision.canRead) {
+                    ModuleAccessRestrictedScreen(
+                        route = state.currentWireframe,
+                        moduleKey = gatedModuleKey,
+                        activeRole = state.currentRole,
+                        decision = accessDecision,
+                        lang = lang,
+                        onSwitchRole = { vm.setRoleSwitcherOpen(true) },
+                        onOpenSecurityConfig = { vm.navigateTo(WireframeRoute.SECURITY_RBAC) },
+                        onBackToDashboard = { vm.navigateTo(WireframeRoute.MASTER_DASHBOARD) }
+                    )
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (
+                            gatedModuleKey != null &&
+                            accessDecision != null &&
+                            accessDecision.canRead &&
+                            !accessDecision.canWrite &&
+                            state.rbacSecurityPolicy.enforceRoleRestrictions
+                        ) {
+                            Surface(
+                                color = AmberWarning.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("rbac_readonly_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Visibility,
+                                        contentDescription = "Read-only RBAC mode",
+                                        tint = AmberWarning,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = if (lang == AppLanguage.LO)
+                                            "ໂໝດອ່ານຢ່າງດຽວ (RBAC): ${state.currentRole.title.lo} ບໍ່ສາມາດບັນທຶກຂໍ້ມູນຂຶ້ນ Cloud ໃນໂມດູນນີ້"
+                                        else
+                                            "Read-Only Mode (Firestore RBAC): ${state.currentRole.title.en} cannot commit cloud writes in this module",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    TextButton(
+                                        onClick = { vm.navigateTo(WireframeRoute.SECURITY_RBAC) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("rbac_readonly_open_rules_btn")
+                                    ) {
+                                        Text(
+                                            text = if (lang == AppLanguage.LO) "ກົດ RBAC" else "Rules",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            when (state.currentWireframe) {
+                                WireframeRoute.LOGIN -> LoginWireframeScreen(state, vm)
+                                WireframeRoute.MFA -> MfaWireframeScreen(state, vm)
+                                WireframeRoute.MASTER_DASHBOARD -> MasterDashboardScreen(state, vm)
+                                WireframeRoute.PHASE0_BLUEPRINT -> BlueprintHubScreen(state = state, vm = vm)
+                                WireframeRoute.EXECUTIVE_GOVERNANCE -> ExecutiveGovernanceWireframeScreen(state, vm)
+                                WireframeRoute.PROJECT_PORTFOLIO -> ProjectPortfolioWireframeScreen(state, vm)
+                                WireframeRoute.FINANCIAL_MANAGEMENT -> FinancialManagementWireframeScreen(state, vm)
+                                WireframeRoute.ORGANIZATION -> OrganizationWireframeScreen(state, vm)
+                                WireframeRoute.EMPLOYEE_LIST -> EmployeeListWireframeScreen(state, vm)
+                                WireframeRoute.EMPLOYEE_PROFILE -> EmployeeProfileWireframeScreen(state, vm)
+                                WireframeRoute.ATTENDANCE -> AttendanceWireframeScreen(state, vm)
+                                WireframeRoute.LEAVE_HR -> LeaveHrWireframeScreen(state, vm)
+                                WireframeRoute.PAYROLL -> PayrollWireframeScreen(state, vm)
+                                WireframeRoute.HR_PAYROLL_HUB -> HrPayrollHubWireframeScreen(state, vm)
+                                WireframeRoute.EOFFICE_REGISTRY -> EOfficeRegistryWireframeScreen(state, vm)
+                                WireframeRoute.DOCUMENT_SIGNATURE -> DocumentSignatureWireframeScreen(state, vm)
+                                WireframeRoute.WORKFLOW_DESIGNER -> WorkflowDesignerWireframeScreen(state, vm)
+                                WireframeRoute.APPROVAL_INBOX -> ApprovalInboxWireframeScreen(state, vm)
+                                WireframeRoute.BUDGET -> BudgetWireframeScreen(state, vm)
+                                WireframeRoute.PROCUREMENT -> ProcurementWireframeScreen(state, vm)
+                                WireframeRoute.FLEET -> FleetWireframeScreen(state, vm)
+                                WireframeRoute.MEETING_ROOMS -> MeetingRoomsWireframeScreen(state, vm)
+                                WireframeRoute.ASSETS -> AssetRegistryWireframeScreen(state, vm)
+                                WireframeRoute.HSE_MANAGEMENT -> HseManagementWireframeScreen(state, vm)
+                                WireframeRoute.ESG_SUSTAINABILITY -> EsgSustainabilityWireframeScreen(state, vm)
+                                WireframeRoute.SUPPLY_CHAIN_LOGISTICS -> SupplyChainLogisticsWireframeScreen(state, vm)
+                                WireframeRoute.FLEET_AI_DISPATCH -> FleetAiDispatchWireframeScreen(state, vm)
+                                WireframeRoute.SMART_BUILDING_IOT -> SmartBuildingIotWireframeScreen(state, vm)
+                                WireframeRoute.TASKS_PROJECTS -> TasksProjectsWireframeScreen(state, vm)
+                                WireframeRoute.REPORTS -> ReportsWireframeScreen(state, vm)
+                                WireframeRoute.ASSET_INTELLIGENCE -> AssetIntelligenceWireframeScreen(state, vm)
+                                WireframeRoute.AI_ASSISTANT -> AiAssistantWireframeScreen(state, vm)
+                                WireframeRoute.SECURITY_RBAC -> SecurityPermissionsConfigScreen(state, vm)
+                                WireframeRoute.LEGAL_COMPLIANCE -> LegalComplianceWireframeScreen(state, vm)
+                                WireframeRoute.ENTERPRISE_RISK -> EnterpriseRiskWireframeScreen(state, vm)
+                                WireframeRoute.IT_CYBER_OPS -> ItCyberSecurityWireframeScreen(state, vm)
+                                WireframeRoute.CLOUD_AUDIT_LOGS -> CloudAuditLogViewerScreen(state, vm)
+                                WireframeRoute.SYSTEM_ADMIN -> SystemAdminWireframeScreen(state, vm)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -455,23 +595,46 @@ private fun SidebarDrawerContent(
                 color = SovereignNavy,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("LHSE SMART-OFFICE", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text(
-                        text = "${state.currentRole.title.get(lang)} • ${state.currentRole.defaultScope.code}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SovereignGoldBright
-                    )
-                    Text(
-                        text = "19 Modules • 23 Wireframes • A–R Blueprint",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.78f)
-                    )
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White,
+                        border = BorderStroke(1.5.dp, SovereignGoldBright),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_lhse_official_logo_1796970305696),
+                            contentDescription = stringResource(R.string.cd_lhse_emblem),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(2.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("LHSE SMART-OFFICE", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Text(
+                            text = if (lang == AppLanguage.LO) "ລັດວິສາຫະກິດຖືຮຸ້ນລາວ" else "Lao Holding State Enterprise",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SovereignGoldBright,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${state.currentRole.title.get(lang)} • ${state.currentRole.defaultScope.code}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.78f)
+                        )
+                    }
                 }
             }
         }
 
-        // Direct Blueprint Entry
+        // Direct Blueprint & Security Rules Entries
         item {
             NavigationDrawerItem(
                 label = { Text(if (lang == AppLanguage.LO) "ແຜນແມ່ບົດ Phase 0 (A–R)" else "Phase 0 Blueprint Hub (A–R)", fontWeight = FontWeight.Bold) },
@@ -482,6 +645,32 @@ private fun SidebarDrawerContent(
                 },
                 icon = { Icon(Icons.Filled.Architecture, contentDescription = null) },
                 modifier = Modifier.testTag("drawer_blueprint_hub")
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            NavigationDrawerItem(
+                label = {
+                    Text(
+                        text = if (lang == AppLanguage.LO) "ກົດ Firestore & ສິດຜູ້ໃຊ້ (RBAC)" else "Firestore Rules & Permissions",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                selected = state.workspaceMode == WorkspaceMode.PROTOTYPE && state.currentWireframe == WireframeRoute.SECURITY_RBAC,
+                onClick = {
+                    vm.navigateTo(WireframeRoute.SECURITY_RBAC)
+                    onItemSelected()
+                },
+                icon = { Icon(Icons.Filled.AdminPanelSettings, contentDescription = null) },
+                badge = {
+                    Text(
+                        text = "${state.rbacSecurityPolicy.executiveOnlyModules.size} Exec",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = MonoFontFamily,
+                        color = CrimsonAlert
+                    )
+                },
+                modifier = Modifier.testTag("drawer_quick_security_rules")
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
         }
@@ -516,22 +705,51 @@ private fun SidebarDrawerContent(
             if (isExpanded) {
                 items(routes, key = { it.routeId }) { route ->
                     val isSelected = state.workspaceMode == WorkspaceMode.PROTOTYPE && state.currentWireframe == route
+                    val routeModuleKey = RbacAccessEvaluator.moduleKeyForRoute(route)
+                    val routeDecision = routeModuleKey?.let {
+                        RbacAccessEvaluator.evaluate(state.currentRole, it, state.rbacSecurityPolicy)
+                    }
+                    val isLocked = routeDecision != null && !routeDecision.canRead
+                    val isReadOnly = routeDecision != null && routeDecision.canRead && !routeDecision.canWrite && state.rbacSecurityPolicy.enforceRoleRestrictions
+
                     NavigationDrawerItem(
                         label = {
                             Text(
                                 text = "${route.number.toString().padStart(2, '0')}. ${route.title.get(lang)}",
                                 style = MaterialTheme.typography.bodySmall,
+                                color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         badge = {
-                            if (route.moduleNumber > 0) {
-                                Text(
-                                    text = "M${route.moduleNumber.toString().padStart(2, '0')}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = MonoFontFamily
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (isLocked) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Lock,
+                                        contentDescription = "Restricted module",
+                                        tint = CrimsonAlert,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                } else if (isReadOnly) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Visibility,
+                                        contentDescription = "Read-only module",
+                                        tint = AmberWarning,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                if (route.moduleNumber > 0) {
+                                    Text(
+                                        text = "M${route.moduleNumber.toString().padStart(2, '0')}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = MonoFontFamily,
+                                        color = if (isLocked) CrimsonAlert else Color.Unspecified
+                                    )
+                                }
                             }
                         },
                         selected = isSelected,
@@ -654,7 +872,8 @@ private fun NotificationCenterSheetContent(
 @Composable
 private fun RoleSwitcherSheetContent(
     state: SmartOfficeUiState,
-    vm: SmartOfficeViewModel
+    vm: SmartOfficeViewModel,
+    onSignOut: () -> Unit
 ) {
     val lang = state.language
     LazyColumn(
@@ -664,6 +883,100 @@ private fun RoleSwitcherSheetContent(
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (!state.signedInUid.isNullOrBlank()) {
+            item {
+                Card(
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = SovereignNavy),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = SovereignGoldBright.copy(alpha = 0.2f),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.VerifiedUser,
+                                            contentDescription = stringResource(R.string.cd_cloud_sync_status),
+                                            tint = SovereignGoldBright
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text(
+                                        text = state.signedInName?.takeIf { it.isNotBlank() } ?: "LHSE Google Account",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = state.signedInEmail?.takeIf { it.isNotBlank() } ?: state.signedInUid,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            StatusBadge(
+                                text = state.cloudSyncStatus,
+                                toneColor = if (state.cloudErrorMessage != null) AmberWarning else EmeraldOperational
+                            )
+                        }
+
+                        if (!state.cloudErrorMessage.isNullOrBlank()) {
+                            Text(
+                                text = state.cloudErrorMessage,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFFD6A5)
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("firebase_sign_out_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Logout,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(
+                                    if (lang == AppLanguage.LO) R.string.auth_sign_out_lo
+                                    else R.string.auth_sign_out_en
+                                ),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
         item {
             Text(
                 text = if (lang == AppLanguage.LO) "ປ່ຽນບົດບາດທົດລອງ (11 RBAC Roles)" else "Switch RBAC Role Context (11 Roles)",

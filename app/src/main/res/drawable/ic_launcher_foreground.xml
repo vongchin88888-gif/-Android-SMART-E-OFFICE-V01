@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_lhse_emblem_1796545730763"
+        android:drawable="@drawable/ic_lhse_official_logo_1796970305696"
         android:gravity="center" />
 </layer-list>
