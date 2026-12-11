@@ -74,6 +74,39 @@ data class SmartOfficeUiState(
     val enterpriseRisks: List<DemoEnterpriseRisk> = DemoRepository.initialEnterpriseRisks,
     val riskMitigationPlans: List<DemoRiskMitigationPlan> = DemoRepository.initialRiskMitigationPlans,
     val riskKriMonitors: List<DemoRiskKriMonitor> = DemoRepository.initialRiskKriMonitors,
+    val itInfraAssets: List<DemoItInfraAsset> = DemoRepository.initialItInfraAssets,
+    val vulnerabilityAlerts: List<DemoVulnerabilityAlert> = DemoRepository.initialVulnerabilityAlerts,
+    val accessControlLogs: List<DemoAccessControlLog> = DemoRepository.initialAccessControlLogs,
+    val cyberIncidentTickets: List<DemoCyberIncidentTicket> = DemoRepository.initialCyberIncidentTickets,
+    val lastCyberScanLabel: String = "Today 09:40 (DEMO)",
+    val boardMeetings: List<DemoBoardMeeting> = DemoRepository.initialBoardMeetings,
+    val corporateResolutions: List<DemoCorporateResolution> = DemoRepository.initialCorporateResolutions,
+    val executiveReports: List<DemoExecutiveReport> = DemoRepository.initialExecutiveReports,
+    val projectCharters: List<DemoProjectCharter> = DemoRepository.initialProjectCharters,
+    val projectMilestones: List<DemoProjectMilestone> = DemoRepository.initialProjectMilestones,
+    val resourceAllocations: List<DemoResourceAllocation> = DemoRepository.initialResourceAllocations,
+    val capexProposals: List<DemoCapexProposal> = DemoRepository.initialCapexProposals,
+    val opexCostCenters: List<DemoOpexCostCenter> = DemoRepository.initialOpexCostCenters,
+    val cashFlowPeriods: List<DemoCashFlowPeriod> = DemoRepository.initialCashFlowPeriods,
+    val cashFlowScenario: String = "Base Case",
+    val ledgerAuditEntries: List<DemoLedgerAuditEntry> = DemoRepository.initialLedgerAuditEntries,
+    val supplierDeliveries: List<DemoSupplierDelivery> = DemoRepository.initialSupplierDeliveries,
+    val warehouseFlows: List<DemoWarehouseFlowMovement> = DemoRepository.initialWarehouseFlows,
+    val logisticsDispatches: List<DemoLogisticsDispatch> = DemoRepository.initialLogisticsDispatches,
+    val inventoryTurnovers: List<DemoInventoryTurnoverMetric> = DemoRepository.initialInventoryTurnovers,
+    val predictiveForecasts: List<DemoPredictiveMaintForecast> = DemoRepository.initialPredictiveForecasts,
+    val assetUtilizations: List<DemoAssetUtilizationRow> = DemoRepository.initialAssetUtilizations,
+    val assetLifecycleCurves: List<DemoAssetLifecycleCurve> = DemoRepository.initialAssetLifecycleCurves,
+    val assetAutoAuditLogs: List<DemoAssetAutoAuditLog> = DemoRepository.initialAssetAutoAuditLogs,
+    val buildingFloorZones: List<DemoBuildingFloorZone> = DemoRepository.initialBuildingFloorZones,
+    val hvacClimateZones: List<DemoHvacClimateZone> = DemoRepository.initialHvacZones,
+    val smartLightingSchedules: List<DemoSmartLightingSchedule> = DemoRepository.initialLightingSchedules,
+    val iotMaintenanceAlerts: List<DemoIotMaintenanceAlert> = DemoRepository.initialIotMaintAlerts,
+    val bmsEcoModeEnabled: Boolean = false,
+    val fleetPredictiveRoutes: List<DemoFleetPredictiveRoute> = DemoRepository.initialFleetPredictiveRoutes,
+    val autoDispatchAssignments: List<DemoAutoDispatchAssignment> = DemoRepository.initialAutoDispatchAssignments,
+    val fleetFuelMetrics: List<DemoFleetFuelMetric> = DemoRepository.initialFleetFuelMetrics,
+    val fleetAutoPilotEnabled: Boolean = true,
     val meetings: List<DemoMeetingBooking> = DemoRepository.meetingBookings,
     val meetingRooms: List<DemoMeetingRoom> = DemoRepository.meetingRooms,
     val equipmentResources: List<DemoEquipmentResource> = DemoRepository.initialEquipmentResources,
@@ -6806,7 +6839,2527 @@ class SmartOfficeViewModel : ViewModel() {
             )
         )
     }
+
+    // -------------------------------------------------------------------------
+    // MODULE 14: IT & CYBER SECURITY OPERATIONS (SOC)
+    // -------------------------------------------------------------------------
+    fun toggleItAssetIsolation(asset: DemoItInfraAsset) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.SUPER_ADMIN,
+            RbacRole.SYSTEM_ADMIN,
+            RbacRole.EXECUTIVE,
+            RbacRole.AUDITOR
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • SOC Containment Restricted", "ບໍ່ມີສິດຄວບຄຸມອຸປະກອນ IT (HTTP 403)"),
+                    message = BiText(
+                        "Switch to System Admin, Super Admin, Auditor, or Executive to isolate or restore network endpoints.",
+                        "ສະເພາະຜູ້ດູແລລະບົບ, ຜູ້ກວດສອບ ຫຼື ຜູ້ບໍລິຫານເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val isIsolated = asset.edrStatus == "Isolated"
+        val nextStatus = if (isIsolated) "Protected" else "Isolated"
+        val nextHeartbeat = if (isIsolated) "Restored • Just now (DEMO)" else "Isolated • Just now"
+
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.CONFIRMATION,
+                title = if (isIsolated) {
+                    BiText("Restore Asset to Corporate VLAN?", "ກູ້ຄືນການເຊື່ອມຕໍ່ເຄືອຂ່າຍ?")
+                } else {
+                    BiText("Isolate Endpoint via EDR?", "ແຍກອຸປະກອນອອກຈາກເຄືອຂ່າຍ?")
+                },
+                message = BiText(
+                    if (isIsolated) "Release ${asset.hostname} (${asset.ipAddress}) from EDR quarantine?"
+                    else "Quarantine ${asset.hostname} (${asset.ipAddress}) from LHSE corporate VLAN immediately?",
+                    if (isIsolated) "ຢືນຢັນປ່ອຍ ${asset.hostname} ກັບຄືນສູ່ເຄືອຂ່າຍປົກກະຕິ?"
+                    else "ຢືນຢັນແຍກ ${asset.hostname} (${asset.ipAddress}) ອອກຈາກເຄືອຂ່າຍທັນທີ?"
+                ),
+                confirmLabel = if (isIsolated) BiText("Restore", "ກູ້ຄືນ") else BiText("Isolate Host", "ແຍກອຸປະກອນ"),
+                onConfirm = {
+                    _uiState.update { cur ->
+                        cur.copy(
+                            itInfraAssets = cur.itInfraAssets.map { item ->
+                                if (item.id == asset.id) {
+                                    item.copy(edrStatus = nextStatus, lastHeartbeat = nextHeartbeat)
+                                } else item
+                            },
+                            notifications = listOf(
+                                DemoNotification(
+                                    id = "n-${System.currentTimeMillis()}",
+                                    title = "SOC EDR Action: ${asset.assetCode}",
+                                    body = "${asset.hostname} status updated to $nextStatus by ${role.userDemoName}.",
+                                    channel = "System",
+                                    timestamp = "Just now",
+                                    unread = true
+                                )
+                            ) + cur.notifications,
+                            auditLogs = listOf(
+                                DemoAuditLog(
+                                    id = "aud-${System.currentTimeMillis()}",
+                                    timestamp = "Just now",
+                                    actor = role.userDemoName,
+                                    role = role.name,
+                                    action = if (isIsolated) "SOC_ASSET_RESTORED" else "SOC_ASSET_ISOLATED",
+                                    target = "${asset.assetCode} • ${asset.hostname}",
+                                    scopeCheck = "EDR -> $nextStatus (${asset.ipAddress})"
+                                )
+                            ) + cur.auditLogs
+                        )
+                    }
+                    showSweetAlert(
+                        SweetAlertState(
+                            type = SweetAlertType.SUCCESS,
+                            title = BiText("Endpoint $nextStatus", "ອັບເດດສະຖານະອຸປະກອນສຳເລັດ"),
+                            message = BiText(
+                                "${asset.hostname} is now marked $nextStatus in the LHSE SOC Asset Inventory.",
+                                "${asset.hostname} ຖືກປ່ຽນສະຖານະເປັນ $nextStatus ແລ້ວ."
+                            ),
+                            confirmLabel = BiText("Done", "ສຳເລັດ"),
+                            cancelLabel = null
+                        )
+                    )
+                }
+            )
+        )
+    }
+
+    fun runVulnerabilityScan() {
+        val role = _uiState.value.currentRole
+        val assetsCount = _uiState.value.itInfraAssets.size
+        val openCves = _uiState.value.vulnerabilityAlerts.count { it.status != "Patched" }
+        _uiState.update { cur ->
+            cur.copy(
+                lastCyberScanLabel = "Live • Just now (DEMO)",
+                itInfraAssets = cur.itInfraAssets.map { asset ->
+                    if (asset.edrStatus != "Isolated") asset.copy(lastHeartbeat = "Scanned • Just now (DEMO)") else asset
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SOC_VULNERABILITY_SCAN_RUN",
+                        target = "$assetsCount LHSE Infrastructure Assets",
+                        scopeCheck = "$openCves open CVEs verified (DEMO Scanner)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Vulnerability Scan Complete (DEMO)", "ສະແກນຊ່ອງໂຫວ່ລະບົບສຳເລັດ"),
+                message = BiText(
+                    "Scanned $assetsCount IT/OT assets across LHSE VLANs. $openCves active CVE finding(s) require patch verification.",
+                    "ສະແກນອຸປະກອນ IT $assetsCount ລາຍການສຳເລັດ. ພົບຊ່ອງໂຫວ່ທີ່ຍັງເປີດຢູ່ $openCves ລາຍການ."
+                ),
+                confirmLabel = BiText("OK", "ຕົກລົງ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun remediateVulnerability(alert: DemoVulnerabilityAlert) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.SUPER_ADMIN,
+            RbacRole.SYSTEM_ADMIN,
+            RbacRole.EXECUTIVE,
+            RbacRole.AUDITOR
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Patch Deployment Restricted", "ບໍ່ມີສິດອັບເດດແພັດຊ໌ຄວາມປອດໄພ"),
+                    message = BiText(
+                        "Switch to System Admin, Super Admin, Auditor, or Executive to deploy security patches.",
+                        "ສະເພາະຜູ້ດູແລລະບົບ ຫຼື ຜູ້ບໍລິຫານເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextStatus = when (alert.status) {
+            "Open" -> "Patching"
+            "Patching" -> "Patched"
+            else -> return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                vulnerabilityAlerts = cur.vulnerabilityAlerts.map { item ->
+                    if (item.id == alert.id) item.copy(status = nextStatus) else item
+                },
+                itInfraAssets = if (nextStatus == "Patched") {
+                    cur.itInfraAssets.map { asset ->
+                        if (asset.assetCode == alert.affectedAssetCode && asset.edrStatus == "Patch Pending") {
+                            asset.copy(edrStatus = "Protected", patchLevel = "2026-12 Patched")
+                        } else asset
+                    }
+                } else cur.itInfraAssets,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SOC_CVE_${nextStatus.uppercase()}",
+                        target = "${alert.cveId} • ${alert.affectedAssetCode}",
+                        scopeCheck = "CVSS ${alert.cvssScore} -> $nextStatus"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("${alert.cveId} $nextStatus", "ອັບເດດສະຖານະຊ່ອງໂຫວ່ສຳເລັດ"),
+                message = BiText(
+                    if (nextStatus == "Patched") "Patch verified on ${alert.affectedAssetName}; vulnerability remediated."
+                    else "Patch rollout initiated on ${alert.affectedAssetName} (${alert.affectedAssetCode}).",
+                    "ອັບເດດສະຖານະ ${alert.cveId} ເປັນ $nextStatus ແລ້ວ."
+                ),
+                confirmLabel = BiText("OK", "ຕົກລົງ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun revokeAccessSession(log: DemoAccessControlLog) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.SUPER_ADMIN,
+            RbacRole.SYSTEM_ADMIN,
+            RbacRole.EXECUTIVE,
+            RbacRole.AUDITOR
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • IAM Revocation Restricted", "ບໍ່ມີສິດຍົກເລີກເຊສຊັນ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to System Admin, Super Admin, Auditor, or Executive to revoke active IAM sessions.",
+                        "ສະເພາະຜູ້ດູແລລະບົບ, ຜູ້ກວດສອບ ຫຼື ຜູ້ບໍລິຫານເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        if (log.decision == "Blocked") return
+        _uiState.update { cur ->
+            cur.copy(
+                accessControlLogs = cur.accessControlLogs.map { item ->
+                    if (item.id == log.id) {
+                        item.copy(
+                            decision = "Blocked",
+                            anomalyNote = "Session token revoked & IP flagged by ${role.userDemoName} (SOC Zero-Trust)."
+                        )
+                    } else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "IAM Session Revoked: ${log.logCode}",
+                        body = "Access for ${log.actorName} (${log.sourceIp}) blocked by ${role.userDemoName}.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SOC_IAM_SESSION_REVOKED",
+                        target = "${log.logCode} • ${log.actorName}",
+                        scopeCheck = "Blocked ${log.sourceIp} on ${log.resourceTarget}"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Session Revoked (${log.logCode})", "ຍົກເລີກເຊສຊັນສຳເລັດ"),
+                message = BiText(
+                    "Token terminated for ${log.actorName} from ${log.sourceIp}.",
+                    "ບລັອກການເຂົ້າເຖິງຂອງ ${log.actorName} ຈາກ ${log.sourceIp} ແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun createCyberIncidentTicket(
+        title: String,
+        category: String,
+        severity: String,
+        affectedSystem: String,
+        playbookSummary: String
+    ) {
+        val role = _uiState.value.currentRole
+        val cleanTitle = title.trim()
+        val cleanSystem = affectedSystem.trim().ifBlank { "LHSE Core Infrastructure" }
+        val cleanPlaybook = playbookSummary.trim().ifBlank {
+            "SOC Tier 1 triage initiated: preserve SIEM logs, validate IOCs, and notify system owner."
+        }
+        if (cleanTitle.isBlank()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("Incident Title Required", "ກະລຸນາປ້ອນຫົວຂໍ້ເຫດການໄຊເບີ"),
+                    message = BiText(
+                        "Enter a clear summary of the IT or security incident before opening a SOC ticket.",
+                        "ກະລຸນາປ້ອນລາຍລະອຽດເຫດການກ່ອນເປີດໃບແຈ້ງເຫດ SOC."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val code = "SOC-2026-0${(421..999).random()}"
+        val sla = when (severity) {
+            "P1 Critical" -> "1h Contain • Active"
+            "P2 High" -> "2h Triage • Active"
+            else -> "8h Standard • Active"
+        }
+        val newTicket = DemoCyberIncidentTicket(
+            id = "soc-${System.currentTimeMillis()}",
+            ticketCode = code,
+            title = cleanTitle,
+            category = category,
+            severity = severity,
+            affectedSystem = cleanSystem,
+            assignedAnalyst = role.userDemoName,
+            slaTarget = sla,
+            openedAt = "Just now",
+            stage = "New",
+            playbookSummary = cleanPlaybook
+        )
+
+        _uiState.update { cur ->
+            cur.copy(
+                cyberIncidentTickets = listOf(newTicket) + cur.cyberIncidentTickets,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "SOC Ticket Opened: $code",
+                        body = "[$severity] $cleanTitle on $cleanSystem.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SOC_INCIDENT_TICKET_CREATED",
+                        target = "$code • $severity",
+                        scopeCheck = "$category on $cleanSystem"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("SOC Ticket Created ($code)", "ເປີດໃບແຈ້ງເຫດ SOC ສຳເລັດ"),
+                message = BiText(
+                    "\"$cleanTitle\" queued in SOC Incident Response ($severity • $sla).",
+                    "ບັນທຶກໃບແຈ້ງເຫດ $code ($severity) ເຂົ້າສູ່ສູນ SOC ແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun advanceCyberIncidentTicket(ticket: DemoCyberIncidentTicket) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.SUPER_ADMIN,
+            RbacRole.SYSTEM_ADMIN,
+            RbacRole.EXECUTIVE,
+            RbacRole.AUDITOR
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • IR Stage Update Restricted", "ບໍ່ມີສິດປັບສະຖານະໃບແຈ້ງເຫດ SOC"),
+                    message = BiText(
+                        "Switch to System Admin, Super Admin, Auditor, or Executive to advance SOC incident tickets.",
+                        "ສະເພາະຜູ້ດູແລລະບົບ, ຜູ້ກວດສອບ ຫຼື ຜູ້ບໍລິຫານເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextStage = when (ticket.stage) {
+            "New" -> "Triaging"
+            "Triaging" -> "Contained"
+            "Contained" -> "Resolved"
+            else -> return
+        }
+        val nextSla = if (nextStage == "Resolved") "SLA Met • Closed" else ticket.slaTarget
+        _uiState.update { cur ->
+            cur.copy(
+                cyberIncidentTickets = cur.cyberIncidentTickets.map { t ->
+                    if (t.id == ticket.id) t.copy(stage = nextStage, slaTarget = nextSla) else t
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SOC_TICKET_${nextStage.uppercase()}",
+                        target = ticket.ticketCode,
+                        scopeCheck = "${ticket.severity} -> $nextStage"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 15: HUMAN RESOURCES & PAYROLL MANAGEMENT
+    // -------------------------------------------------------------------------
+    fun registerPersonnelRecord(
+        fullNameEn: String,
+        fullNameLo: String,
+        departmentCode: String,
+        position: String,
+        email: String,
+        phone: String
+    ) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.HR_OFFICER,
+            RbacRole.DEPT_HEAD,
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • HR Directory Restricted", "ບໍ່ມີສິດເພີ່ມພະນັກງານ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to HR Officer, Dept Head, Executive, or Super Admin to onboard new personnel.",
+                        "ສະເພາະພະນັກງານ HR, ຫົວໜ້າພະແນກ ຫຼື ຜູ້ບໍລິຫານເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val cleanEn = fullNameEn.trim()
+        val cleanPos = position.trim()
+        if (cleanEn.isBlank() || cleanPos.isBlank()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("Required Fields Missing", "ກະລຸນາປ້ອນຂໍ້ມູນພະນັກງານ"),
+                    message = BiText("Enter the employee's full name and job position.", "ກະລຸນາປ້ອນຊື່ ແລະ ຕຳແໜ່ງງານໃຫ້ຄົບຖ້ວນ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val seq = _uiState.value.employees.size + 41
+        val empCode = "LHSE-DEMO-${seq.toString().padStart(3, '0')}"
+        val zkPin = "ZK-${1000 + seq}"
+        val cleanLo = fullNameLo.trim().ifBlank { "$cleanEn (DEMO)" }
+        val cleanEmail = email.trim().ifBlank {
+            "${cleanEn.lowercase().replace(Regex("[^a-z0-9]+"), ".")}@lhse.gov.la"
+        }
+        val cleanPhone = phone.trim().ifBlank { "+856 20 55${(10..99).random()} ${(1000..9999).random()}" }
+
+        val newEmp = DemoEmployee(
+            id = "e-${System.currentTimeMillis()}",
+            empCode = empCode,
+            fullNameEn = cleanEn,
+            fullNameLo = cleanLo,
+            departmentCode = departmentCode,
+            position = cleanPos,
+            email = cleanEmail,
+            phone = cleanPhone,
+            status = "Active",
+            zkDevicePin = zkPin,
+            hireDate = "2026-12-10"
+        )
+
+        _uiState.update { cur ->
+            cur.copy(
+                employees = listOf(newEmp) + cur.employees,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Personnel Onboarded: $empCode",
+                        body = "$cleanEn ($cleanPos • $departmentCode) enrolled with biometric PIN $zkPin.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "HR_PERSONNEL_CREATED",
+                        target = "$empCode • $cleanEn",
+                        scopeCheck = "$departmentCode • Biometric $zkPin"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Personnel Added ($empCode)", "ເພີ່ມພະນັກງານສຳເລັດ"),
+                message = BiText(
+                    "$cleanEn added to $departmentCode with ZKTeco K50 PIN $zkPin.",
+                    "ບັນທຶກ $cleanLo ເຂົ້າພະແນກ $departmentCode (ລະຫັດສະແກນ $zkPin) ສຳເລັດ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun recordBiometricPunchDemo(emp: DemoEmployee) {
+        val role = _uiState.value.currentRole
+        val punch = DemoAttendanceRecord(
+            id = "att-bio-${System.currentTimeMillis()}",
+            empCode = emp.empCode,
+            empName = emp.fullNameEn,
+            departmentCode = emp.departmentCode,
+            source = "ZKTeco K50 Adapter (${emp.zkDevicePin})",
+            checkIn = "08:02",
+            checkOut = "17:04",
+            status = "On Time",
+            distanceMeters = null
+        )
+        _uiState.update { cur ->
+            cur.copy(
+                attendanceRecords = listOf(punch) + cur.attendanceRecords,
+                zktecoSyncedCount = cur.zktecoSyncedCount + 1,
+                zktecoLastSyncLabel = "Live Punch • Just now (DEMO)",
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "HR_BIOMETRIC_PUNCH_INGESTED",
+                        target = "${emp.empCode} (${emp.zkDevicePin})",
+                        scopeCheck = "ZKTeco K50 Biometric Match (DEMO)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Biometric Check-In Verified (DEMO)", "ຢືນຢັນການສະແກນເຂົ້າວຽກສຳເລັດ"),
+                message = BiText(
+                    "${emp.fullNameEn} (${emp.zkDevicePin}) logged via ZKTeco K50 biometric terminal: 08:02 – 17:04 (On Time).",
+                    "ບັນທຶກເວລາເຂົ້າວຽກຂອງ ${emp.fullNameLo} ຜ່ານເຄື່ອງ ZKTeco K50 (${emp.zkDevicePin}) ສຳເລັດ."
+                ),
+                confirmLabel = BiText("OK", "ຕົກລົງ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun disbursePayrollCycle(period: String) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.FINANCE_OFFICER,
+            RbacRole.HR_OFFICER,
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Disbursement Restricted", "ບໍ່ມີສິດອະນຸມັດຈ່າຍເງິນເດືອນ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to Finance Officer, HR Officer, Executive, or Super Admin to disburse payroll.",
+                        "ສະເພາະການເງິນ, HR ຫຼື ຜູ້ບໍລິຫານເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val pendingSlips = _uiState.value.payslips.filter { it.period == period && it.status != "Paid" }
+        if (pendingSlips.isEmpty()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("Cycle $period Already Paid", "ຈ່າຍເງິນເດືອນງວດ $period ຄົບແລ້ວ"),
+                    message = BiText("All DEMO payslips for $period are already marked Paid.", "ໃບເງິນເດືອນທຸກລາຍການໃນງວດ $period ຖືກຈ່າຍແລ້ວ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val netSum = pendingSlips.sumOf { it.netPayMlak }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.CONFIRMATION,
+                title = BiText("Disburse $period Payroll?", "ຢືນຢັນໂອນຈ່າຍເງິນເດືອນ $period?"),
+                message = BiText(
+                    "Mark ${pendingSlips.size} payslip(s) totaling ${"%.2f".format(netSum)}M LAK as Paid via BCEL corporate bank batch?",
+                    "ຢືນຢັນໂອນຈ່າຍເງິນເດືອນ ${pendingSlips.size} ລາຍການ ລວມ ${"%.2f".format(netSum)}M LAK ຜ່ານລະບົບທະນາຄານ?"
+                ),
+                confirmLabel = BiText("Disburse Now", "ຢືນຢັນຈ່າຍ"),
+                onConfirm = {
+                    _uiState.update { cur ->
+                        cur.copy(
+                            payrollCycleStatus = "Disbursed • Bank Batch Sent ($period)",
+                            payslips = cur.payslips.map { slip ->
+                                if (slip.period == period) slip.copy(status = "Paid") else slip
+                            },
+                            notifications = listOf(
+                                DemoNotification(
+                                    id = "n-${System.currentTimeMillis()}",
+                                    title = "Payroll Disbursed: $period",
+                                    body = "${pendingSlips.size} DEMO payslips (${"%.2f".format(netSum)}M LAK) marked Paid.",
+                                    channel = "System",
+                                    timestamp = "Just now",
+                                    unread = true
+                                )
+                            ) + cur.notifications,
+                            auditLogs = listOf(
+                                DemoAuditLog(
+                                    id = "aud-${System.currentTimeMillis()}",
+                                    timestamp = "Just now",
+                                    actor = role.userDemoName,
+                                    role = role.name,
+                                    action = "HR_PAYROLL_DISBURSED",
+                                    target = "Cycle $period (${pendingSlips.size} slips)",
+                                    scopeCheck = "Net ${"%.2f".format(netSum)}M LAK • BCEL Batch (DEMO)"
+                                )
+                            ) + cur.auditLogs
+                        )
+                    }
+                    showSweetAlert(
+                        SweetAlertState(
+                            type = SweetAlertType.SUCCESS,
+                            title = BiText("Payroll Disbursed ($period)", "ໂອນຈ່າຍເງິນເດືອນສຳເລັດ"),
+                            message = BiText(
+                                "${pendingSlips.size} payslip(s) (${"%.2f".format(netSum)}M LAK) marked Paid and logged to audit trail.",
+                                "ບັນທຶກການຈ່າຍເງິນເດືອນ ${pendingSlips.size} ລາຍການ (${"%.2f".format(netSum)}M LAK) ສຳເລັດແລ້ວ."
+                            ),
+                            confirmLabel = BiText("Done", "ສຳເລັດ"),
+                            cancelLabel = null
+                        )
+                    )
+                }
+            )
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 01: EXECUTIVE DASHBOARD & CORPORATE GOVERNANCE
+    // -------------------------------------------------------------------------
+    fun scheduleBoardMeeting(
+        title: String,
+        committee: String,
+        dateLabel: String,
+        timeWindow: String,
+        location: String,
+        agendaTopic: String
+    ) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN,
+            RbacRole.DEPT_HEAD,
+            RbacRole.AUDITOR
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Board Secretariat Restricted", "ບໍ່ມີສິດນັດປະຊຸມສະພາບໍລິຫານ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to Executive, Dept Head, Auditor, or Super Admin to schedule Board or Committee sessions.",
+                        "ສະເພາະຄະນະບໍລິຫານ, ຫົວໜ້າພະແນກ ຫຼື ຜູ້ກວດສອບເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("Session Title Required", "ກະລຸນາປ້ອນຫົວຂໍ້ປະຊຸມ"),
+                    message = BiText("Enter the Board or Committee meeting title before scheduling.", "ກະລຸນາປ້ອນຫົວຂໍ້ກອງປະຊຸມສະພາບໍລິຫານ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+
+        val prefix = when {
+            committee.startsWith("Board") -> "BOD"
+            committee.startsWith("Audit") -> "ARC"
+            committee.startsWith("Investment") -> "INV"
+            else -> "ESG"
+        }
+        val code = "$prefix-2026-0${(12..99).random()}"
+        val cleanDate = dateLabel.trim().ifBlank { "24 Dec 2026" }
+        val cleanTime = timeWindow.trim().ifBlank { "09:00 – 11:30" }
+        val cleanLoc = location.trim().ifBlank { "Boardroom Mekong (Floor 5)" }
+        val topics = agendaTopic.split(";").map { it.trim() }.filter { it.isNotBlank() }
+            .ifEmpty { listOf("Executive Strategic Briefing & Resolution Voting") }
+
+        val newSession = DemoBoardMeeting(
+            id = "bm-${System.currentTimeMillis()}",
+            meetingCode = code,
+            title = cleanTitle,
+            committee = committee,
+            dateLabel = cleanDate,
+            timeWindow = cleanTime,
+            location = cleanLoc,
+            chairperson = role.userDemoName,
+            quorumPresent = 5,
+            quorumRequired = 5,
+            boardPackReady = true,
+            status = "Scheduled",
+            keyAgendaTopics = topics
+        )
+
+        _uiState.update { cur ->
+            cur.copy(
+                boardMeetings = listOf(newSession) + cur.boardMeetings,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Board Session Scheduled: $code",
+                        body = "$cleanTitle ($committee) on $cleanDate, $cleanTime.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "GOV_BOARD_MEETING_SCHEDULED",
+                        target = "$code • $committee",
+                        scopeCheck = "$cleanDate ($cleanLoc)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Board Session Scheduled ($code)", "ນັດປະຊຸມສະພາບໍລິຫານສຳເລັດ"),
+                message = BiText(
+                    "\"$cleanTitle\" added to the Corporate Governance calendar for $cleanDate ($cleanTime).",
+                    "ບັນທຶກກອງປະຊຸມ $code ວັນທີ $cleanDate ສຳເລັດແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun advanceBoardMeetingStatus(meeting: DemoBoardMeeting) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.SUPER_ADMIN, RbacRole.AUDITOR)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Executive Chair Required", "ບໍ່ມີສິດດຳເນີນກອງປະຊຸມ (HTTP 403)"),
+                    message = BiText("Switch to Executive, Auditor, or Super Admin to open or close Board sessions.", "ສະເພາະຄະນະບໍລິຫານ ຫຼື ຜູ້ກວດສອບເທົ່ານັ້ນ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextStatus = when (meeting.status) {
+            "Scheduled" -> "In Session"
+            "In Session" -> "Completed"
+            else -> return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                boardMeetings = cur.boardMeetings.map { item ->
+                    if (item.id == meeting.id) item.copy(status = nextStatus, boardPackReady = true) else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "GOV_BOARD_SESSION_${nextStatus.uppercase().replace(" ", "_")}",
+                        target = meeting.meetingCode,
+                        scopeCheck = "Quorum ${meeting.quorumPresent}/${meeting.quorumRequired} Verified"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun castResolutionVote(resolution: DemoCorporateResolution, voteType: String) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.SUPER_ADMIN, RbacRole.DEPT_HEAD)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Board Voting Restricted", "ບໍ່ມີສິດລົງຄະແນນມະຕິ (HTTP 403)"),
+                    message = BiText("Switch to Executive, Dept Head, or Super Admin to cast Board resolution votes.", "ສະເພາະຄະນະບໍລິຫານ ຫຼື ຫົວໜ້າພະແນກເທົ່ານັ້ນ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        if (resolution.status == "Enacted") return
+        val newFor = resolution.votesFor + if (voteType == "FOR") 1 else 0
+        val newAgainst = resolution.votesAgainst + if (voteType == "AGAINST") 1 else 0
+        val newAbstain = resolution.votesAbstain + if (voteType == "ABSTAIN") 1 else 0
+        val autoRatify = newFor >= 7 && resolution.status in listOf("Proposed", "In Voting")
+        val nextStatus = if (autoRatify) "Ratified" else if (resolution.status == "Proposed") "In Voting" else resolution.status
+
+        _uiState.update { cur ->
+            cur.copy(
+                corporateResolutions = cur.corporateResolutions.map { item ->
+                    if (item.id == resolution.id) {
+                        item.copy(
+                            votesFor = newFor,
+                            votesAgainst = newAgainst,
+                            votesAbstain = newAbstain,
+                            status = nextStatus
+                        )
+                    } else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "GOV_RESOLUTION_VOTE_$voteType",
+                        target = resolution.resolutionCode,
+                        scopeCheck = "Tally $newFor-$newAgainst-$newAbstain ($nextStatus)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Vote Recorded (${resolution.resolutionCode})", "ບັນທຶກຄະແນນສຽງສຳເລັດ"),
+                message = BiText(
+                    "Recorded '$voteType' vote. Updated Board tally: $newFor For • $newAgainst Against • $newAbstain Abstain ($nextStatus).",
+                    "ບັນທຶກສຽງ '$voteType' ແລ້ວ (ເຫັນດີ $newFor • ຄັດຄ້ານ $newAgainst • ງົດອອກສຽງ $newAbstain)."
+                ),
+                confirmLabel = BiText("OK", "ຕົກລົງ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun advanceResolutionStatus(resolution: DemoCorporateResolution) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.SUPER_ADMIN)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Executive Seal Required", "ຕ້ອງການສິດຄະນະບໍລິຫານ (HTTP 403)"),
+                    message = BiText("Switch to Executive or Super Admin to ratify or enact corporate resolutions.", "ສະເພາະຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextStatus = when (resolution.status) {
+            "Proposed" -> "In Voting"
+            "In Voting" -> "Ratified"
+            "Ratified" -> "Enacted"
+            else -> return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                corporateResolutions = cur.corporateResolutions.map { item ->
+                    if (item.id == resolution.id) item.copy(status = nextStatus) else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Resolution $nextStatus: ${resolution.resolutionCode}",
+                        body = "${resolution.title} moved to $nextStatus by ${role.userDemoName}.",
+                        channel = "Approval",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "GOV_RESOLUTION_${nextStatus.uppercase().replace(" ", "_")}",
+                        target = resolution.resolutionCode,
+                        scopeCheck = "Executive PKI Governance Seal"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun publishExecutiveReport(report: DemoExecutiveReport) {
+        val role = _uiState.value.currentRole
+        if (report.status == "Published") {
+            triggerReportExport("${report.reportCode} • ${report.title}", report.formatLabel)
+            return
+        }
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.SUPER_ADMIN, RbacRole.AUDITOR)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Report Sign-Off Restricted", "ບໍ່ມີສິດອະນຸມັດລາຍງານຜູ້ບໍລິຫານ"),
+                    message = BiText("Switch to Executive, Auditor, or Super Admin to approve and publish Board reports.", "ສະເພາະຄະນະບໍລິຫານ ຫຼື ຜູ້ກວດສອບເທົ່ານັ້ນ."),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                executiveReports = cur.executiveReports.map { item ->
+                    if (item.id == report.id) item.copy(status = "Published", updatedAt = "Published • Just now") else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Board Report Published: ${report.reportCode}",
+                        body = "${report.title} signed off and published to Board portal.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "GOV_EXEC_REPORT_PUBLISHED",
+                        target = report.reportCode,
+                        scopeCheck = "${report.classification} • ${report.formatLabel}"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Report Published (${report.reportCode})", "ເຜີຍແຜ່ລາຍງານຜູ້ບໍລິຫານສຳເລັດ"),
+                message = BiText(
+                    "\"${report.title}\" has been signed off and distributed to the LHSE Board Portal.",
+                    "ອະນຸມັດ ແລະ ເຜີຍແຜ່ລາຍງານ ${report.reportCode} ໄປຍັງພອດທໍສະພາບໍລິຫານແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    // ─── Module 02: Enterprise Project & Portfolio Management (PPM) ──────────────
+
+    fun createProjectCharter(
+        title: String,
+        category: String,
+        dept: String,
+        budgetMlak: Double,
+        objective: String
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("Charter Title Required", "ກະລຸນາລະບຸຊື່ໂຄງການ"),
+                    message = BiText(
+                        "Enter a clear project title before registering a new portfolio charter.",
+                        "ກະລຸນາປ້ອນຊື່ໂຄງການກ່ອນລົງທະບຽນ Charter ໂຄງການໃໝ່."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN,
+            RbacRole.DEPT_HEAD,
+            RbacRole.FINANCE_OFFICER,
+            RbacRole.SYSTEM_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • PMO Charter Authority Required", "ບໍ່ມີສິດສ້າງ Charter ໂຄງການ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to Executive, Dept Head, Finance Officer, or Super Admin to register portfolio charters.",
+                        "ສະເພາະຄະນະບໍລິຫານ, ຫົວໜ້າພະແນກ, ການເງິນ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val safeBudget = budgetMlak.coerceAtLeast(100.0)
+        val cleanObjective = objective.trim().ifBlank {
+            "Strategic LHSE holding initiative governed under PMO Stage-Gate framework."
+        }
+        val nextNum = _uiState.value.projectCharters.size + 1
+        val projectCode = "PRJ-2026-%03d".format(nextNum)
+        val newCharter = DemoProjectCharter(
+            id = "prj-${System.currentTimeMillis()}",
+            projectCode = projectCode,
+            title = cleanTitle,
+            portfolioCategory = category,
+            sponsorName = role.userDemoName,
+            projectManager = "PMO Lead • $dept",
+            departmentCode = dept,
+            budgetMlak = safeBudget,
+            spentMlak = 0.0,
+            startMonthIdx = 2,
+            endMonthIdx = 10,
+            progressPct = 5,
+            healthStatus = "On Track",
+            charterApproved = false,
+            objectiveSummary = cleanObjective
+        )
+        _uiState.update { cur ->
+            cur.copy(
+                projectCharters = listOf(newCharter) + cur.projectCharters,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "New Project Charter: $projectCode",
+                        body = "$cleanTitle (${safeBudget.toInt()}M LAK) submitted for PMO charter approval.",
+                        channel = "Approval",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "PPM_CHARTER_CREATED",
+                        target = projectCode,
+                        scopeCheck = "CAPEX ${safeBudget.toInt()}M LAK • $dept"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Charter Registered ($projectCode)", "ລົງທະບຽນ Charter ສຳເລັດ ($projectCode)"),
+                message = BiText(
+                    "\"$cleanTitle\" has been added to the LHSE Portfolio awaiting executive charter sign-off.",
+                    "ເພີ່ມໂຄງການ \"$cleanTitle\" ເຂົ້າໃນພອດໂຟລິໂອ LHSE ແລ້ວ ແລະ ລໍຖ້າການອະນຸມັດ Charter."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun approveProjectCharter(charter: DemoProjectCharter) {
+        if (charter.charterApproved) return
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.SUPER_ADMIN, RbacRole.DEPT_HEAD)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Charter Sign-Off Restricted", "ບໍ່ມີສິດອະນຸມັດ Charter ໂຄງການ"),
+                    message = BiText(
+                        "Switch to Executive, Dept Head, or Super Admin to approve official project charters.",
+                        "ສະເພາະຄະນະບໍລິຫານ, ຫົວໜ້າພະແນກ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                projectCharters = cur.projectCharters.map { item ->
+                    if (item.id == charter.id) {
+                        item.copy(
+                            charterApproved = true,
+                            healthStatus = if (item.healthStatus == "Delayed") "On Track" else item.healthStatus
+                        )
+                    } else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Charter Approved: ${charter.projectCode}",
+                        body = "${charter.title} authorized for CAPEX execution by ${role.userDemoName}.",
+                        channel = "Approval",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "PPM_CHARTER_APPROVED",
+                        target = charter.projectCode,
+                        scopeCheck = "Executive PMO Stage-Gate Seal"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Charter Approved (${charter.projectCode})", "ອະນຸມັດ Charter ສຳເລັດ"),
+                message = BiText(
+                    "\"${charter.title}\" is now formally chartered and authorized for milestone execution.",
+                    "ອະນຸມັດ Charter ໂຄງການ ${charter.projectCode} ເພື່ອດຳເນີນງານຕາມແຜນແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun advanceProjectMilestone(milestone: DemoProjectMilestone) {
+        if (milestone.progressPct >= 100 || milestone.status == "Completed") return
+        val role = _uiState.value.currentRole
+        val nextProgress = (milestone.progressPct + 25).coerceAtMost(100)
+        val nextStatus = if (nextProgress >= 100) "Completed" else "In Progress"
+        _uiState.update { cur ->
+            val updatedMilestones = cur.projectMilestones.map { item ->
+                if (item.id == milestone.id) {
+                    item.copy(progressPct = nextProgress, status = nextStatus)
+                } else item
+            }
+            val parentMilestones = updatedMilestones.filter { it.projectCode == milestone.projectCode }
+            val updatedCharters = if (parentMilestones.isNotEmpty()) {
+                val avgPct = parentMilestones.map { it.progressPct }.average().toInt().coerceIn(0, 100)
+                cur.projectCharters.map { ch ->
+                    if (ch.projectCode == milestone.projectCode) {
+                        ch.copy(
+                            progressPct = maxOf(ch.progressPct, avgPct),
+                            healthStatus = if (avgPct >= 100) "Completed" else if (ch.healthStatus == "Delayed" && nextProgress >= 75) "On Track" else ch.healthStatus
+                        )
+                    } else ch
+                }
+            } else cur.projectCharters
+
+            cur.copy(
+                projectMilestones = updatedMilestones,
+                projectCharters = updatedCharters,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Milestone $nextProgress%: ${milestone.milestoneCode}",
+                        body = "${milestone.title} (${milestone.projectCode}) updated to $nextStatus.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "PPM_MILESTONE_UPDATED",
+                        target = milestone.milestoneCode,
+                        scopeCheck = "${milestone.projectCode} • $nextProgress% ($nextStatus)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun rebalanceResourceAllocation(alloc: DemoResourceAllocation, deltaPct: Int) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN,
+            RbacRole.DEPT_HEAD,
+            RbacRole.HR_OFFICER,
+            RbacRole.SYSTEM_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Resource Leveling Restricted", "ບໍ່ມີສິດປັບສົມດຸນຊັບພະຍາກອນ"),
+                    message = BiText(
+                        "Switch to Executive, Dept Head, HR Officer, or Super Admin to rebalance team capacity.",
+                        "ສະເພາະຄະນະບໍລິຫານ, ຫົວໜ້າພະແນກ, HR ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextPct = (alloc.allocatedPct + deltaPct).coerceIn(20, 120)
+        if (nextPct == alloc.allocatedPct) return
+        val nextStatus = when {
+            nextPct > 100 -> "Overallocated"
+            nextPct < 70 -> "Available"
+            else -> "Optimal"
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                resourceAllocations = cur.resourceAllocations.map { item ->
+                    if (item.id == alloc.id) item.copy(allocatedPct = nextPct, status = nextStatus) else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "PPM_RESOURCE_REBALANCED",
+                        target = alloc.allocationCode,
+                        scopeCheck = "${alloc.resourceName}: ${alloc.allocatedPct}% -> $nextPct% ($nextStatus)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    // ─── Module 03: Financial Management & Budgeting ───────────────────────────
+
+    fun submitCapexProposal(
+        title: String,
+        assetCategory: String,
+        dept: String,
+        requestedMlak: Double,
+        irrPct: Double
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("CAPEX Title Required", "ກະລຸນາລະບຸຊື່ໂຄງການລົງທຶນ CAPEX"),
+                    message = BiText(
+                        "Enter a capital investment title before submitting for CFO & Board evaluation.",
+                        "ກະລຸນາປ້ອນຊື່ໂຄງການລົງທຶນກ່ອນສົ່ງໃຫ້ CFO ພິຈາລະນາ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.EXECUTIVE,
+            RbacRole.FINANCE_OFFICER,
+            RbacRole.DEPT_HEAD,
+            RbacRole.SUPER_ADMIN,
+            RbacRole.PROCUREMENT_OFFICER
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • CAPEX Submission Restricted", "ບໍ່ມີສິດສະເໜີງົບ CAPEX (HTTP 403)"),
+                    message = BiText(
+                        "Switch to Finance Officer, Dept Head, Executive, or Super Admin to submit CAPEX plans.",
+                        "ສະເພາະພະແນກການເງິນ, ຫົວໜ້າພະແນກ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val safeReq = requestedMlak.coerceAtLeast(100.0)
+        val safeIrr = irrPct.coerceIn(5.0, 45.0)
+        val estNpv = (safeReq * (safeIrr / 55.0)).toInt().toDouble()
+        val nextCode = "CAP-2026-%03d".format(_uiState.value.capexProposals.size + 1)
+        val proposal = DemoCapexProposal(
+            id = "cap-${System.currentTimeMillis()}",
+            capexCode = nextCode,
+            title = cleanTitle,
+            assetCategory = assetCategory,
+            departmentCode = dept,
+            sponsorName = role.userDemoName,
+            requestedMlak = safeReq,
+            approvedMlak = 0.0,
+            committedMlak = 0.0,
+            npvMlak = estNpv,
+            irrPct = safeIrr,
+            fiscalYear = "FY2027",
+            stage = "Business Case",
+            status = "Pending Review"
+        )
+        _uiState.update { cur ->
+            cur.copy(
+                capexProposals = listOf(proposal) + cur.capexProposals,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "CAPEX Proposal Submitted: $nextCode",
+                        body = "$cleanTitle (${safeReq.toInt()}M LAK • IRR ${String.format("%.1f", safeIrr)}%) queued for CFO Review.",
+                        channel = "Approval",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FIN_CAPEX_SUBMITTED",
+                        target = nextCode,
+                        scopeCheck = "${safeReq.toInt()}M LAK • IRR ${String.format("%.1f", safeIrr)}%"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("CAPEX Proposal Logged ($nextCode)", "ບັນທຶກແຜນ CAPEX ສຳເລັດ ($nextCode)"),
+                message = BiText(
+                    "\"$cleanTitle\" has been added to the LHSE Capital Expenditure Pipeline.",
+                    "ເພີ່ມແຜນລົງທຶນ \"$cleanTitle\" ເຂົ້າສູ່ລະບົບພິຈາລະນາ CAPEX ແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun advanceCapexStage(proposal: DemoCapexProposal) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.FINANCE_OFFICER, RbacRole.SUPER_ADMIN)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • CFO / Executive Gate Required", "ຕ້ອງການສິດ CFO ຫຼື ຄະນະບໍລິຫານ"),
+                    message = BiText(
+                        "Switch to Finance Officer, Executive, or Super Admin to approve CAPEX stage transitions.",
+                        "ສະເພາະພະແນກການເງິນ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextStage = when (proposal.stage) {
+            "Business Case" -> "CFO Review"
+            "CFO Review" -> "Board Approved"
+            "Board Approved" -> "Disbursing"
+            else -> return
+        }
+        val nextStatus = when (nextStage) {
+            "Board Approved" -> "Approved"
+            "Disbursing" -> "Active"
+            else -> "Pending Review"
+        }
+        val nextApproved = if (nextStage == "Board Approved" || nextStage == "Disbursing") {
+            proposal.requestedMlak
+        } else proposal.approvedMlak
+        val nextCommitted = if (nextStage == "Disbursing" && proposal.committedMlak == 0.0) {
+            (proposal.requestedMlak * 0.35).toInt().toDouble()
+        } else proposal.committedMlak
+
+        _uiState.update { cur ->
+            cur.copy(
+                capexProposals = cur.capexProposals.map { item ->
+                    if (item.id == proposal.id) {
+                        item.copy(
+                            stage = nextStage,
+                            status = nextStatus,
+                            approvedMlak = nextApproved,
+                            committedMlak = nextCommitted
+                        )
+                    } else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "CAPEX $nextStage: ${proposal.capexCode}",
+                        body = "${proposal.title} advanced to $nextStage by ${role.userDemoName}.",
+                        channel = "Approval",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FIN_CAPEX_STAGE_${nextStage.uppercase().replace(" ", "_")}",
+                        target = proposal.capexCode,
+                        scopeCheck = "Approved ${nextApproved.toInt()}M LAK"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun approveOpexSupplement(costCenter: DemoOpexCostCenter, addMlak: Double = 150.0) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(RbacRole.EXECUTIVE, RbacRole.FINANCE_OFFICER, RbacRole.SUPER_ADMIN)
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • OPEX Ceiling Authority Required", "ບໍ່ມີສິດປັບເພດານງົບ OPEX"),
+                    message = BiText(
+                        "Switch to Finance Officer, Executive, or Super Admin to authorize OPEX budget supplements.",
+                        "ສະເພາະພະແນກການເງິນ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextBudget = costCenter.annualBudgetMlak + addMlak
+        val projectedAnnual = costCenter.ytdActualMlak + costCenter.committedMlak
+        val nextVariance = (((projectedAnnual - nextBudget) / nextBudget) * 100.0)
+        val roundedVar = kotlin.math.round(nextVariance * 10.0) / 10.0
+        val nextAlert = when {
+            roundedVar > 5.0 -> "Overrun"
+            roundedVar > 0.0 -> "Watchlist"
+            else -> "On Budget"
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                opexCostCenters = cur.opexCostCenters.map { cc ->
+                    if (cc.id == costCenter.id) {
+                        cc.copy(
+                            annualBudgetMlak = nextBudget,
+                            variancePct = roundedVar,
+                            alertLevel = nextAlert
+                        )
+                    } else cc
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FIN_OPEX_SUPPLEMENT_APPROVED",
+                        target = costCenter.costCenterCode,
+                        scopeCheck = "+${addMlak.toInt()}M LAK -> ${nextBudget.toInt()}M ($nextAlert)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun setCashFlowScenario(scenario: String) {
+        val multiplier = when (scenario) {
+            "Conservative (-12%)" -> 0.88
+            "Growth (+10%)" -> 1.10
+            else -> 1.00
+        }
+        val basePeriods = DemoRepository.initialCashFlowPeriods
+        var runningBalance = basePeriods.firstOrNull()?.openingBalanceMlak ?: 6200.0
+        val recalculated = basePeriods.map { period ->
+            if (period.isActual) {
+                runningBalance = period.closingBalanceMlak
+                period
+            } else {
+                val adjInflow = kotlin.math.round(period.operatingInflowMlak * multiplier)
+                val openBal = runningBalance
+                val closeBal = openBal + adjInflow - period.investingOutflowMlak + period.financingNetMlak
+                runningBalance = closeBal
+                period.copy(
+                    operatingInflowMlak = adjInflow,
+                    openingBalanceMlak = openBal,
+                    closingBalanceMlak = closeBal
+                )
+            }
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                cashFlowScenario = scenario,
+                cashFlowPeriods = recalculated
+            )
+        }
+    }
+
+    fun auditLedgerEntry(entry: DemoLedgerAuditEntry, newStatus: String) {
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.AUDITOR,
+            RbacRole.FINANCE_OFFICER,
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Financial Audit Sign-Off Restricted", "ບໍ່ມີສິດກວດສອບບັນຊີແຍກປະເພດ"),
+                    message = BiText(
+                        "Switch to Auditor, Finance Officer, Executive, or Super Admin to verify or flag GL vouchers.",
+                        "ສະເພາະຜູ້ກວດສອບ, ການເງິນ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val note = if (newStatus == "Verified") {
+            "Verified & reconciled by ${role.userDemoName} (PKI Audit Seal)"
+        } else {
+            "Flagged for supporting voucher & tax invoice inspection by ${role.userDemoName}"
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                ledgerAuditEntries = cur.ledgerAuditEntries.map { item ->
+                    if (item.id == entry.id) {
+                        item.copy(auditStatus = newStatus, reconciliationNote = note)
+                    } else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "GL Voucher $newStatus: ${entry.voucherCode}",
+                        body = "Account ${entry.glAccountCode} (${entry.glAccountName}) marked $newStatus.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FIN_LEDGER_${newStatus.uppercase()}",
+                        target = entry.voucherCode,
+                        scopeCheck = "GL ${entry.glAccountCode} • Dr ${entry.debitMlak.toInt()}M / Cr ${entry.creditMlak.toInt()}M"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    // ─── Module 16: Supply Chain & Logistics Management ────────────────────────
+
+    fun advanceSupplierDelivery(delivery: DemoSupplierDelivery) {
+        if (delivery.status == "Delivered") return
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.PROCUREMENT_OFFICER,
+            RbacRole.FLEET_OFFICER,
+            RbacRole.DEPT_HEAD,
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Logistics Clearance Restricted", "ບໍ່ມີສິດອັບເດດສະຖານະຂົນສົ່ງ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to Procurement Officer, Fleet Officer, Dept Head, Executive, or Super Admin to update shipments.",
+                        "ສະເພາະພະແນກຈັດຊື້, ຂົນສົ່ງ, ຫົວໜ້າພະແນກ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val (nextStatus, nextPct, cleared) = when (delivery.status) {
+            "Dispatched" -> Triple("In Transit", 70, true)
+            "Customs Hold" -> Triple("In Transit", 82, true)
+            "In Transit" -> Triple("Delivered", 100, true)
+            else -> return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                supplierDeliveries = cur.supplierDeliveries.map { item ->
+                    if (item.id == delivery.id) {
+                        item.copy(status = nextStatus, progressPct = nextPct, customsCleared = cleared)
+                    } else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Shipment $nextStatus: ${delivery.shipmentCode}",
+                        body = "${delivery.supplierName} (${delivery.poRef}) updated to $nextStatus ($nextPct%).",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SCM_SHIPMENT_${nextStatus.uppercase().replace(" ", "_")}",
+                        target = delivery.shipmentCode,
+                        scopeCheck = "${delivery.poRef} • Customs Cleared=$cleared"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun logWarehouseFlowMovement(
+        skuCode: String,
+        itemName: String,
+        zone: String,
+        movementType: String,
+        quantity: Int
+    ) {
+        val cleanSku = skuCode.trim().ifBlank { "SKU-GEN-099" }
+        val cleanName = itemName.trim()
+        if (cleanName.isBlank()) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.WARNING,
+                    title = BiText("Item Description Required", "ກະລຸນາລະບຸຊື່ສິນຄ້າ/ອຸປະກອນ"),
+                    message = BiText(
+                        "Enter an item name before posting a warehouse inventory movement.",
+                        "ກະລຸນາປ້ອນຊື່ລາຍການກ່ອນບັນທຶກການເຄື່ອນໄຫວສາງ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val role = _uiState.value.currentRole
+        val safeQty = quantity.coerceAtLeast(1)
+        val nextCode = "WHF-2026-%03d".format(902 + _uiState.value.warehouseFlows.size)
+        val movement = DemoWarehouseFlowMovement(
+            id = "whf-${System.currentTimeMillis()}",
+            movementCode = nextCode,
+            skuCode = cleanSku.uppercase(),
+            itemName = cleanName,
+            warehouseZone = zone,
+            movementType = movementType,
+            quantity = safeQty,
+            unit = "Units",
+            stockAfter = if (movementType == "Outbound Issue") (100 - safeQty).coerceAtLeast(5) else 50 + safeQty,
+            timestampLabel = "Just now",
+            handledBy = role.userDemoName,
+            status = "Pending QC"
+        )
+        _uiState.update { cur ->
+            cur.copy(
+                warehouseFlows = listOf(movement) + cur.warehouseFlows,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Warehouse Flow Logged: $nextCode",
+                        body = "$movementType of $safeQty Units ($cleanName) awaiting QC verification.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SCM_WAREHOUSE_FLOW_LOGGED",
+                        target = nextCode,
+                        scopeCheck = "$movementType • $safeQty Units • $zone"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Movement Logged ($nextCode)", "ບັນທຶກການເຄື່ອນໄຫວສາງສຳເລັດ"),
+                message = BiText(
+                    "$movementType for \"$cleanName\" ($safeQty Units) queued for Warehouse QC sign-off.",
+                    "ບັນທຶກ $movementType ຈຳນວນ $safeQty ໜ່ວຍ ເຂົ້າສູ່ຄິວກວດ QC ສາງແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun verifyWarehouseFlow(movement: DemoWarehouseFlowMovement) {
+        if (movement.status == "Posted") return
+        val role = _uiState.value.currentRole
+        _uiState.update { cur ->
+            cur.copy(
+                warehouseFlows = cur.warehouseFlows.map { item ->
+                    if (item.id == movement.id) item.copy(status = "Posted") else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SCM_WAREHOUSE_QC_POSTED",
+                        target = movement.movementCode,
+                        scopeCheck = "${movement.skuCode} • Qty ${movement.quantity}"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun advanceLogisticsDispatch(dispatch: DemoLogisticsDispatch) {
+        if (dispatch.status == "Completed") return
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.FLEET_OFFICER,
+            RbacRole.PROCUREMENT_OFFICER,
+            RbacRole.DEPT_HEAD,
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Dispatch Control Restricted", "ບໍ່ມີສິດສັ່ງປ່ອຍລົດຂົນສົ່ງ (HTTP 403)"),
+                    message = BiText(
+                        "Switch to Fleet Officer, Procurement Officer, Dept Head, Executive, or Super Admin to advance dispatches.",
+                        "ສະເພາະພະແນກຂົນສົ່ງ, ຈັດຊື້, ຫົວໜ້າພະແນກ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val nextStatus = when (dispatch.status) {
+            "Scheduled" -> "Loading"
+            "Loading" -> "En Route"
+            "En Route" -> "Completed"
+            else -> return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                logisticsDispatches = cur.logisticsDispatches.map { item ->
+                    if (item.id == dispatch.id) item.copy(status = nextStatus) else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Dispatch $nextStatus: ${dispatch.dispatchCode}",
+                        body = "${dispatch.routeTitle} (${dispatch.driverName}) moved to $nextStatus.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "SCM_DISPATCH_${nextStatus.uppercase().replace(" ", "_")}",
+                        target = dispatch.dispatchCode,
+                        scopeCheck = "${dispatch.carrierVehicle} • ${dispatch.cargoWeightKg}kg"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    // ─── Module 17: Enterprise Asset Intelligence & Analytics ──────────────────
+
+    fun dispatchPredictiveWorkOrder(forecast: DemoPredictiveMaintForecast) {
+        if (forecast.status == "Mitigated") return
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.SYSTEM_ADMIN,
+            RbacRole.DEPT_HEAD,
+            RbacRole.FLEET_OFFICER,
+            RbacRole.EXECUTIVE,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Maintenance Dispatch Restricted", "ບໍ່ມີສິດອອກໃບສັ່ງບຳລຸງຮັກສາ"),
+                    message = BiText(
+                        "Switch to System Admin, Dept Head, Fleet Officer, Executive, or Super Admin to dispatch predictive work orders.",
+                        "ສະເພາະຜູ້ດູແລລະບົບ, ຫົວໜ້າພະແນກ, ຂົນສົ່ງ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        val isMitigating = forecast.status == "Work Order Queued"
+        val nextStatus = if (isMitigating) "Mitigated" else "Work Order Queued"
+        val nextHealth = if (isMitigating) 96 else (forecast.healthScorePct + 12).coerceAtMost(90)
+        val nextRisk = if (isMitigating) 8 else (forecast.failureRiskPct - 24).coerceAtLeast(15)
+        val nextRul = if (isMitigating) 185 else forecast.remainingUsefulDays + 45
+        val nextPriority = if (isMitigating) "Low" else forecast.priority
+        val autoEventCode = "AUT-2026-%03d".format(902 + _uiState.value.assetAutoAuditLogs.size)
+        val hashSuffix = (System.currentTimeMillis() % 0xFFFF).toString(16).padStart(4, '0')
+
+        val newAutoLog = DemoAssetAutoAuditLog(
+            id = "aal-${System.currentTimeMillis()}",
+            auditEventCode = autoEventCode,
+            assetTag = forecast.assetTag,
+            assetName = forecast.assetName,
+            triggerSource = "Maintenance Sensor",
+            departmentCode = "OPS-IT",
+            timestampLabel = "Just now",
+            deltaSummary = "Predictive state ${forecast.status} → $nextStatus (Health $nextHealth%, RUL ${nextRul}d)",
+            integrityHash = "SHA256:a7f1...$hashSuffix",
+            verificationState = "Auto-Verified"
+        )
+
+        _uiState.update { cur ->
+            cur.copy(
+                predictiveForecasts = cur.predictiveForecasts.map { item ->
+                    if (item.id == forecast.id) {
+                        item.copy(
+                            status = nextStatus,
+                            healthScorePct = nextHealth,
+                            failureRiskPct = nextRisk,
+                            remainingUsefulDays = nextRul,
+                            priority = nextPriority
+                        )
+                    } else item
+                },
+                assetAutoAuditLogs = listOf(newAutoLog) + cur.assetAutoAuditLogs,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Asset $nextStatus: ${forecast.assetTag}",
+                        body = "${forecast.assetName} moved to $nextStatus (Health $nextHealth%, Risk $nextRisk%).",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "AIA_PREDICTIVE_${nextStatus.uppercase().replace(" ", "_")}",
+                        target = forecast.assetTag,
+                        scopeCheck = "Health $nextHealth% • RUL ${nextRul}d • $autoEventCode"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun rebalanceAssetUtilization(row: DemoAssetUtilizationRow) {
+        if (row.status == "Optimal") return
+        val role = _uiState.value.currentRole
+        val balancedSlots = if (row.status == "Over-Utilized") {
+            row.weeklySlotsPct.map { (it - 14).coerceIn(66, 82) }
+        } else {
+            row.weeklySlotsPct.map { (it + 26).coerceIn(62, 78) }
+        }
+        val newAvg = balancedSlots.average().toInt()
+        val newPeak = balancedSlots.maxOrNull() ?: newAvg
+        val newIdle = if (row.status == "Over-Utilized") row.idleHoursWeek + 8 else (row.idleHoursWeek - 24).coerceAtLeast(12)
+        val autoEventCode = "AUT-2026-%03d".format(902 + _uiState.value.assetAutoAuditLogs.size)
+        val hashSuffix = (System.currentTimeMillis() % 0xFFFF).toString(16).padStart(4, '0')
+
+        val newAutoLog = DemoAssetAutoAuditLog(
+            id = "aal-${System.currentTimeMillis()}",
+            auditEventCode = autoEventCode,
+            assetTag = row.assetGroupCode,
+            assetName = row.groupName,
+            triggerSource = "IoT Telemetry",
+            departmentCode = row.departmentCode,
+            timestampLabel = "Just now",
+            deltaSummary = "Utilization rebalanced ${row.avgUtilizationPct}% → $newAvg% (Optimal load band)",
+            integrityHash = "SHA256:5c8d...$hashSuffix",
+            verificationState = "Auto-Verified"
+        )
+
+        _uiState.update { cur ->
+            cur.copy(
+                assetUtilizations = cur.assetUtilizations.map { item ->
+                    if (item.id == row.id) {
+                        item.copy(
+                            weeklySlotsPct = balancedSlots,
+                            avgUtilizationPct = newAvg,
+                            peakLoadPct = newPeak,
+                            idleHoursWeek = newIdle,
+                            status = "Optimal"
+                        )
+                    } else item
+                },
+                assetAutoAuditLogs = listOf(newAutoLog) + cur.assetAutoAuditLogs,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "AIA_UTILIZATION_REBALANCED",
+                        target = row.assetGroupCode,
+                        scopeCheck = "${row.avgUtilizationPct}% -> $newAvg% (Optimal)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun runAutomatedAssetAuditScan() {
+        val role = _uiState.value.currentRole
+        val nextCode = "AUT-2026-%03d".format(902 + _uiState.value.assetAutoAuditLogs.size)
+        val hashSuffix = (System.currentTimeMillis() % 0xFFFF).toString(16).padStart(4, '0')
+        val sweepLog = DemoAssetAutoAuditLog(
+            id = "aal-${System.currentTimeMillis()}",
+            auditEventCode = nextCode,
+            assetTag = "LHSE-ALL-EQUIP",
+            assetName = "Enterprise RFID + IoT + GL Reconciliation Sweep",
+            triggerSource = "RFID Gate",
+            departmentCode = "FIN-BDG",
+            timestampLabel = "Just now",
+            deltaSummary = "Verified ${ _uiState.value.assetLifecycleCurves.size } capital depreciation ledgers & 5 sensor fleets (0 ghost assets)",
+            integrityHash = "SHA256:e41b...$hashSuffix",
+            verificationState = "Auto-Verified"
+        )
+        _uiState.update { cur ->
+            cur.copy(
+                assetAutoAuditLogs = listOf(sweepLog) + cur.assetAutoAuditLogs,
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Automated Asset Audit Complete ($nextCode)",
+                        body = "RFID, IoT telemetry & GL depreciation ledgers reconciled with zero variance.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "AIA_AUTO_AUDIT_SWEEP",
+                        target = nextCode,
+                        scopeCheck = "RFID + IoT + GL Verified • SHA256:e41b...$hashSuffix"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Automated Audit Sweep Logged", "ກວດສອບຊັບສິນອັດຕະໂນມັດສຳເລັດ"),
+                message = BiText(
+                    "Audit event $nextCode verified all RFID gates, predictive sensors, and depreciation balances.",
+                    "ບັນທຶກການກວດສອບ $nextCode ຢັ້ງຢືນ RFID, ເຊັນເຊີ ແລະ ບັນຊີຄ່າຫຼຸ້ຍຫ້ຽນຄົບຖ້ວນແລ້ວ."
+                ),
+                confirmLabel = BiText("Done", "ສຳເລັດ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun verifyAssetAutoAudit(log: DemoAssetAutoAuditLog, nextState: String) {
+        if (log.verificationState == nextState) return
+        val role = _uiState.value.currentRole
+        val allowed = role in listOf(
+            RbacRole.AUDITOR,
+            RbacRole.EXECUTIVE,
+            RbacRole.SYSTEM_ADMIN,
+            RbacRole.FINANCE_OFFICER,
+            RbacRole.SUPER_ADMIN
+        )
+        if (!allowed) {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.ERROR,
+                    title = BiText("HTTP 403 • Audit Verification Restricted", "ບໍ່ມີສິດຢັ້ງຢືນບັນທຶກກວດສອບ"),
+                    message = BiText(
+                        "Switch to Auditor, Finance Officer, System Admin, Executive, or Super Admin to verify or escalate audit logs.",
+                        "ສະເພາະຜູ້ກວດສອບ, ການເງິນ, ຜູ້ດູແລລະບົບ, ຄະນະບໍລິຫານ ຫຼື Super Admin ເທົ່ານັ້ນ."
+                    ),
+                    confirmLabel = BiText("OK", "ຕົກລົງ"),
+                    cancelLabel = null
+                )
+            )
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                assetAutoAuditLogs = cur.assetAutoAuditLogs.map { item ->
+                    if (item.id == log.id) item.copy(verificationState = nextState) else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "AIA_AUDIT_${nextState.uppercase().replace("-", "_").replace(" ", "_")}",
+                        target = log.auditEventCode,
+                        scopeCheck = "${log.assetTag} • ${log.triggerSource}"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    // ─── Module 19: Smart Building IoT Integration ─────────────────────────────
+
+    fun adjustHvacTargetTemp(zone: DemoHvacClimateZone, deltaC: Double) {
+        val nextTarget = (kotlin.math.round((zone.targetTempC + deltaC) * 10.0) / 10.0).coerceIn(19.0, 27.0)
+        if (nextTarget == zone.targetTempC) return
+        val role = _uiState.value.currentRole
+        val nextPower = (zone.powerDrawKw - deltaC * 1.8).coerceIn(8.5, 38.0)
+        val roundedPower = kotlin.math.round(nextPower * 10.0) / 10.0
+        val nextStatus = when {
+            zone.ecoAutomationEnabled && nextTarget >= 24.5 -> "Eco Saving"
+            kotlin.math.abs(zone.currentTempC - nextTarget) > 2.5 -> "Thermal Alert"
+            else -> "Optimal"
+        }
+        val nextAirflow = when {
+            nextTarget <= 21.5 -> "Cooling Boost"
+            nextTarget >= 24.5 -> "Auto Eco"
+            else -> zone.airflowMode
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                hvacClimateZones = cur.hvacClimateZones.map { item ->
+                    if (item.id == zone.id) {
+                        item.copy(
+                            targetTempC = nextTarget,
+                            powerDrawKw = roundedPower,
+                            airflowMode = nextAirflow,
+                            status = nextStatus
+                        )
+                    } else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "IOT_HVAC_SETPOINT_CHANGED",
+                        target = zone.hvacCode,
+                        scopeCheck = "${zone.targetTempC}°C -> ${nextTarget}°C (${roundedPower}kW)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun toggleHvacEcoAutomation(zone: DemoHvacClimateZone) {
+        val nextEco = !zone.ecoAutomationEnabled
+        val role = _uiState.value.currentRole
+        val nextTarget = if (nextEco && zone.targetTempC < 24.0 && zone.floorCode != "F4") 24.5 else zone.targetTempC
+        val nextPower = if (nextEco) (zone.powerDrawKw * 0.86) else (zone.powerDrawKw * 1.12)
+        val roundedPower = kotlin.math.round(nextPower * 10.0) / 10.0
+        _uiState.update { cur ->
+            cur.copy(
+                hvacClimateZones = cur.hvacClimateZones.map { item ->
+                    if (item.id == zone.id) {
+                        item.copy(
+                            ecoAutomationEnabled = nextEco,
+                            targetTempC = nextTarget,
+                            airflowMode = if (nextEco) "Auto Eco" else "Cooling Boost",
+                            powerDrawKw = roundedPower,
+                            status = if (nextEco) "Eco Saving" else "Optimal"
+                        )
+                    } else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = if (nextEco) "IOT_HVAC_ECO_ENABLED" else "IOT_HVAC_ECO_MANUAL",
+                        target = zone.hvacCode,
+                        scopeCheck = "Setpoint ${nextTarget}°C • ${roundedPower}kW"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun toggleSmartLightingCircuit(circuit: DemoSmartLightingSchedule) {
+        val nextOn = !circuit.isOn
+        val role = _uiState.value.currentRole
+        val nextWatts = if (nextOn) {
+            (circuit.brightnessPct * 24).coerceAtLeast(420)
+        } else 0
+        _uiState.update { cur ->
+            cur.copy(
+                smartLightingSchedules = cur.smartLightingSchedules.map { item ->
+                    if (item.id == circuit.id) item.copy(isOn = nextOn, powerWatts = nextWatts) else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = if (nextOn) "IOT_LIGHTING_ON" else "IOT_LIGHTING_OFF",
+                        target = circuit.circuitCode,
+                        scopeCheck = "${circuit.floorCode} • ${nextWatts}W"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun cycleLightingBrightness(circuit: DemoSmartLightingSchedule) {
+        val (nextBright, nextScene) = when {
+            circuit.brightnessPct < 45 -> 65 to "Executive Daylight"
+            circuit.brightnessPct < 75 -> 85 to "Focus 4000K"
+            circuit.brightnessPct < 95 -> 100 to "Full Presentation"
+            else -> 30 to "Eco Dim 30%"
+        }
+        val nextWatts = (nextBright * 24).coerceAtLeast(360)
+        val role = _uiState.value.currentRole
+        _uiState.update { cur ->
+            cur.copy(
+                smartLightingSchedules = cur.smartLightingSchedules.map { item ->
+                    if (item.id == circuit.id) {
+                        item.copy(
+                            isOn = true,
+                            brightnessPct = nextBright,
+                            scenePreset = nextScene,
+                            powerWatts = nextWatts
+                        )
+                    } else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "IOT_LIGHTING_SCENE_SET",
+                        target = circuit.circuitCode,
+                        scopeCheck = "$nextScene ($nextBright% • ${nextWatts}W)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun dispatchIotMaintenanceAlert(alert: DemoIotMaintenanceAlert) {
+        if (alert.status == "Resolved") return
+        val role = _uiState.value.currentRole
+        val nextStatus = if (alert.status == "Triggered") "Dispatched" else "Resolved"
+        _uiState.update { cur ->
+            cur.copy(
+                iotMaintenanceAlerts = cur.iotMaintenanceAlerts.map { item ->
+                    if (item.id == alert.id) item.copy(status = nextStatus) else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "BMS Alert $nextStatus: ${alert.alertCode}",
+                        body = "${alert.equipmentName} (${alert.floorCode}) assigned to ${alert.assignedTechnician} is $nextStatus.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "IOT_BMS_ALERT_${nextStatus.uppercase()}",
+                        target = alert.alertCode,
+                        scopeCheck = "${alert.sensorId} • ${alert.assignedTechnician}"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun toggleBuildingEcoMasterMode() {
+        val nextEco = !_uiState.value.bmsEcoModeEnabled
+        val role = _uiState.value.currentRole
+        _uiState.update { cur ->
+            cur.copy(
+                bmsEcoModeEnabled = nextEco,
+                hvacClimateZones = cur.hvacClimateZones.map { z ->
+                    if (nextEco && z.floorCode != "F4") {
+                        z.copy(
+                            ecoAutomationEnabled = true,
+                            targetTempC = 24.5,
+                            airflowMode = "Auto Eco",
+                            powerDrawKw = kotlin.math.round((z.powerDrawKw * 0.85) * 10.0) / 10.0,
+                            status = "Eco Saving"
+                        )
+                    } else z
+                },
+                smartLightingSchedules = cur.smartLightingSchedules.map { l ->
+                    if (nextEco && l.isOn && l.brightnessPct > 65) {
+                        l.copy(
+                            brightnessPct = 60,
+                            scenePreset = "Eco Daylight 60%",
+                            powerWatts = (l.powerWatts * 0.72).toInt()
+                        )
+                    } else l
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = if (nextEco) "IOT_TOWER_ECO_MASTER_ON" else "IOT_TOWER_ECO_MASTER_OFF",
+                        target = "LHSE-HQ-BMS",
+                        scopeCheck = "Floors 1–5 HVAC & DALI-2 Lighting Optimization"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = if (nextEco) {
+                    BiText("Tower Eco Automation Active", "ເປີດໂໝດປະຢັດພະລັງງານອາຄານແລ້ວ")
+                } else {
+                    BiText("Standard Comfort Profile Restored", "ກັບຄືນສູ່ໂໝດປົກກະຕິຂອງອາຄານ")
+                },
+                message = if (nextEco) {
+                    BiText(
+                        "HVAC setpoints optimized to 24.5°C Eco band and non-critical DALI-2 circuits dimmed to 60%.",
+                        "ປັບອຸນຫະພູມ HVAC ເປັນ 24.5°C ປະຢັດພະລັງງານ ແລະ ຫຼຸດແສງໄຟ DALI-2 ເປັນ 60% ແລ້ວ."
+                    )
+                } else {
+                    BiText(
+                        "Master Eco override released; individual zone schedules remain active.",
+                        "ປິດການບັງຄັບໃຊ້ໂໝດປະຢັດລວມແລ້ວ ໂດຍຍັງຮັກສາຕາຕະລາງແຕ່ລະໂຊນ."
+                    )
+                },
+                confirmLabel = BiText("OK", "ຕົກລົງ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 18: ENTERPRISE FLEET AI & AUTOMATED DISPATCH
+    // -------------------------------------------------------------------------
+    fun toggleFleetAutoPilot() {
+        val nextEnabled = !_uiState.value.fleetAutoPilotEnabled
+        val role = _uiState.value.currentRole
+        _uiState.update { cur ->
+            cur.copy(
+                fleetAutoPilotEnabled = nextEnabled,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = if (nextEnabled) "FLEET_AI_AUTOPILOT_ON" else "FLEET_AI_AUTOPILOT_MANUAL",
+                        target = "LHSE-FLEET-AI-ENGINE",
+                        scopeCheck = if (nextEnabled) "Autonomous Dispatch & Predictive Rerouting Active" else "Manual Fleet Officer Override"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun approvePredictiveMaintRoute(route: DemoFleetPredictiveRoute) {
+        if (route.status == "Serviced") return
+        val role = _uiState.value.currentRole
+        val nextStatus = if (route.status == "Routing Suggested") "Bay Booked" else "Serviced"
+        val nextRisk = if (nextStatus == "Serviced") 14 else (route.healthRiskPct - 18).coerceAtLeast(22)
+        val nextKm = if (nextStatus == "Serviced") 4800 else route.kmToFailure
+        _uiState.update { cur ->
+            cur.copy(
+                fleetPredictiveRoutes = cur.fleetPredictiveRoutes.map { item ->
+                    if (item.id == route.id) {
+                        item.copy(
+                            status = nextStatus,
+                            healthRiskPct = nextRisk,
+                            kmToFailure = nextKm
+                        )
+                    } else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Fleet AI Maintenance $nextStatus: ${route.routeCode}",
+                        body = "${route.vehiclePlate} routed to ${route.recommendedWorkshop} (${route.detourKm} km detour, est. ${route.downtimeSavedHrs}h downtime saved).",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FLEET_AI_MAINT_ROUTE_${nextStatus.uppercase().replace(" ", "_")}",
+                        target = route.routeCode,
+                        scopeCheck = "${route.vehiclePlate} -> ${route.recommendedWorkshop}"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        if (nextStatus == "Bay Booked") {
+            showSweetAlert(
+                SweetAlertState(
+                    type = SweetAlertType.SUCCESS,
+                    title = BiText("Predictive Bay Reserved", "ຈອງຊ່ອງສ້ອມແປງລ່ວງໜ້າແລ້ວ"),
+                    message = BiText(
+                        "${route.vehiclePlate} (${route.vehicleModel}) has been routed to ${route.recommendedWorkshop} (+${route.detourKm} km detour), avoiding an estimated ${route.downtimeSavedHrs} hours of unplanned breakdown downtime.",
+                        "ສົ່ງລົດ ${route.vehiclePlate} ໄປຍັງ ${route.recommendedWorkshop} (+${route.detourKm} ກມ) ສຳເລັດ, ຊ່ວຍຫຼຸດເວລາລົດເສຍໄດ້ປະມານ ${route.downtimeSavedHrs} ຊົ່ວໂມງ."
+                    ),
+                    confirmLabel = BiText("Done", "ສຳເລັດ"),
+                    cancelLabel = null
+                )
+            )
+        }
+    }
+
+    fun executeAutoDispatch(assignment: DemoAutoDispatchAssignment) {
+        if (assignment.status == "Completed") return
+        val role = _uiState.value.currentRole
+        val nextStatus = when (assignment.status) {
+            "AI Proposed" -> "Auto-Dispatched"
+            "Auto-Dispatched" -> "In Transit"
+            else -> "Completed"
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                autoDispatchAssignments = cur.autoDispatchAssignments.map { item ->
+                    if (item.id == assignment.id) item.copy(status = nextStatus) else item
+                },
+                notifications = listOf(
+                    DemoNotification(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = "Fleet Dispatch $nextStatus: ${assignment.dispatchCode}",
+                        body = "${assignment.recommendedDriver} (${assignment.assignedPlate}) • ${assignment.aiMatchScorePct}% AI Match for ${assignment.departmentCode}.",
+                        channel = "System",
+                        timestamp = "Just now",
+                        unread = true
+                    )
+                ) + cur.notifications,
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FLEET_AI_DISPATCH_${nextStatus.uppercase().replace("-", "_").replace(" ", "_")}",
+                        target = assignment.dispatchCode,
+                        scopeCheck = "${assignment.recommendedDriver} • ${assignment.assignedPlate} (${assignment.aiMatchScorePct}%)"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
+
+    fun runAutonomousFleetRebalance() {
+        val role = _uiState.value.currentRole
+        val pendingCount = _uiState.value.autoDispatchAssignments.count { it.status == "AI Proposed" }
+        _uiState.update { cur ->
+            cur.copy(
+                fleetAutoPilotEnabled = true,
+                autoDispatchAssignments = cur.autoDispatchAssignments.map { item ->
+                    if (item.status == "AI Proposed") {
+                        item.copy(
+                            status = "Auto-Dispatched",
+                            aiMatchScorePct = (item.aiMatchScorePct + 1).coerceAtMost(99)
+                        )
+                    } else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FLEET_AI_AUTONOMOUS_REBALANCE",
+                        target = "LHSE-DISPATCH-SOLVER",
+                        scopeCheck = "Auto-dispatched $pendingCount queued missions via VRP solver"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+        showSweetAlert(
+            SweetAlertState(
+                type = SweetAlertType.SUCCESS,
+                title = BiText("Autonomous Fleet Dispatch Executed", "ຈັດສົ່ງຍານພາຫະນະອັດຕະໂນມັດສຳເລັດ"),
+                message = BiText(
+                    if (pendingCount > 0) {
+                        "$pendingCount queued LHSE transport missions were autonomously matched and dispatched with verified driver rest hours and optimal fuel routing."
+                    } else {
+                        "All active LHSE fleet assignments are already dispatched and balanced across driver rest windows."
+                    },
+                    if (pendingCount > 0) {
+                        "ລະບົບ AI ໄດ້ຈັບຄູ່ ແລະ ປ່ອຍລົດອັດຕະໂນມັດ $pendingCount ລາຍການ ພ້ອມກວດສອບເວລາພັກຜ່ອນຄົນຂັບ ແລະ ເສັ້ນທາງປະຢັດນ້ຳມັນແລ້ວ."
+                    } else {
+                        "ລາຍການຈັດສົ່ງທັງໝົດຖືກປ່ອຍລົດ ແລະ ປັບສົມດຸນຄົນຂັບຮຽບຮ້ອຍແລ້ວ."
+                    }
+                ),
+                confirmLabel = BiText("OK", "ຕົກລົງ"),
+                cancelLabel = null
+            )
+        )
+    }
+
+    fun applyEcoFuelCoaching(metric: DemoFleetFuelMetric) {
+        if (metric.coachingApplied) return
+        val role = _uiState.value.currentRole
+        val improvedKmL = kotlin.math.round((metric.avgKmPerLiter + 0.9) * 10.0) / 10.0
+        val improvedIdle = (metric.idleTimePct - 5).coerceAtLeast(4)
+        val improvedEco = (metric.ecoDrivingScore + 7).coerceAtMost(98)
+        val improvedCost = kotlin.math.round((metric.monthlyFuelCostMlak * 0.91) * 100.0) / 100.0
+        val improvedCo2 = (metric.co2GramsPerKm - 16).coerceAtLeast(95)
+        _uiState.update { cur ->
+            cur.copy(
+                fleetFuelMetrics = cur.fleetFuelMetrics.map { item ->
+                    if (item.id == metric.id) {
+                        item.copy(
+                            avgKmPerLiter = improvedKmL,
+                            idleTimePct = improvedIdle,
+                            ecoDrivingScore = improvedEco,
+                            monthlyFuelCostMlak = improvedCost,
+                            co2GramsPerKm = improvedCo2,
+                            coachingApplied = true,
+                            monthlyTrendKmL = item.monthlyTrendKmL.dropLast(1) + improvedKmL.toFloat()
+                        )
+                    } else item
+                },
+                auditLogs = listOf(
+                    DemoAuditLog(
+                        id = "aud-${System.currentTimeMillis()}",
+                        timestamp = "Just now",
+                        actor = role.userDemoName,
+                        role = role.name,
+                        action = "FLEET_AI_ECO_COACHING_PUSHED",
+                        target = metric.vehiclePlate,
+                        scopeCheck = "Idle ${metric.idleTimePct}% -> $improvedIdle% • ${improvedKmL} km/L"
+                    )
+                ) + cur.auditLogs
+            )
+        }
+    }
 }
+
+
+
+
 
 
 

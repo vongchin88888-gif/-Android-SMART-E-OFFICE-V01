@@ -80,6 +80,7 @@ fun MasterDashboardScreen(
         state.employees.size,
         state.attendanceRecords.size,
         state.leaveRequests.size,
+        state.performanceEvals.size,
         state.documents.size,
         pendingApprovals,
         totalRemaining,
@@ -91,6 +92,22 @@ fun MasterDashboardScreen(
         state.esgRenewableSharePct,
         state.legalContracts.size,
         state.enterpriseRisks.size,
+        state.vulnerabilityAlerts,
+        state.cyberIncidentTickets.size,
+        state.boardMeetings.size,
+        state.corporateResolutions,
+        state.projectCharters.size,
+        state.projectMilestones,
+        state.capexProposals.size,
+        state.ledgerAuditEntries,
+        state.supplierDeliveries.size,
+        state.logisticsDispatches,
+        state.predictiveForecasts,
+        state.assetAutoAuditLogs.size,
+        state.buildingFloorZones,
+        state.iotMaintenanceAlerts,
+        state.fleetPredictiveRoutes,
+        state.autoDispatchAssignments,
         state.tasks.size,
         unreadNotifications,
         pendingAiCount,
@@ -99,25 +116,19 @@ fun MasterDashboardScreen(
         listOf(
             EnterpriseModuleCardItem(
                 number = 1, code = "M01", category = ModuleCategoryFilter.CORE,
-                title = BiText("Master Dashboard", "ແດຊບອດຫຼັກອົງກອນ"),
-                subtitle = BiText("Executive KPIs & 5-Dept Overview", "ພາບລວມ KPI ທັງ 5 ພະແນກ"),
-                metricBadge = "Live KPIs",
-                icon = Icons.Filled.Dashboard, accentColor = SovereignNavy,
-                onOpen = {
-                    vm.showSweetAlert(
-                        SweetAlertState(
-                            type = SweetAlertType.SUCCESS,
-                            title = BiText("Module 01 • Executive Overview", "ໂມດູນ 01 • ແດຊບອດຫຼັກ"),
-                            message = BiText(
-                                "You are viewing the central Master Dashboard unifying HR, Finance, Procurement, Fleet, E-Office, Meetings & KPIs from one PostgreSQL source of truth.",
-                                "ທ່ານກຳລັງເບິ່ງແດຊບອດຫຼັກທີ່ເຊື່ອມໂຍງທັງ 19 ໂມດູນຈາກຖານຂໍ້ມູນ PostgreSQL ດຽວ."
-                            ),
-                            confirmLabel = BiText("Open Blueprint A–R", "ເປີດແຜນ A–R"),
-                            cancelLabel = BiText("Stay Here", "ຢູ່ໜ້ານີ້"),
-                            onConfirm = { vm.setWorkspaceMode(WorkspaceMode.BLUEPRINT) }
-                        )
-                    )
-                }
+                title = BiText("Executive Governance", "ບໍລິຫານ & ທຳມະພິບານ"),
+                subtitle = BiText("KPIs, Board Schedule, Resolutions & Packs", "KPI, ຕາຕະລາງສະພາ, ມະຕິ & ລາຍງານ"),
+                metricBadge = "${state.boardMeetings.size} Boards",
+                icon = Icons.Filled.AccountBalance, accentColor = SovereignNavy,
+                onOpen = { vm.navigateTo(WireframeRoute.EXECUTIVE_GOVERNANCE) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 2, code = "PPM", category = ModuleCategoryFilter.CORE,
+                title = BiText("Project Portfolio", "ໂຄງການ & ພອດໂຟລິໂອ"),
+                subtitle = BiText("Charters, Milestones, Resources & Gantt", "Charter, ໄລຍະສຳຄັນ, ຊັບພະຍາກອນ & Gantt"),
+                metricBadge = "${state.projectCharters.size} Projects",
+                icon = Icons.Filled.Timeline, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.PROJECT_PORTFOLIO) }
             ),
             EnterpriseModuleCardItem(
                 number = 2, code = "M02", category = ModuleCategoryFilter.CORE,
@@ -160,6 +171,14 @@ fun MasterDashboardScreen(
                 onOpen = { vm.navigateTo(WireframeRoute.PAYROLL) }
             ),
             EnterpriseModuleCardItem(
+                number = 15, code = "HRP", category = ModuleCategoryFilter.PEOPLE,
+                title = BiText("HR & Payroll Hub", "ບຸກຄະລາກອນ & ເງິນເດືອນ"),
+                subtitle = BiText("Directory, Biometrics, Calc & KPIs", "ບັນຊີພະນັກງານ, ສະແກນ, ຄິດໄລ່ & KPI"),
+                metricBadge = "${state.employees.size} Staff",
+                icon = Icons.Filled.Groups, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.HR_PAYROLL_HUB) }
+            ),
+            EnterpriseModuleCardItem(
                 number = 7, code = "M07", category = ModuleCategoryFilter.EOFFICE,
                 title = BiText("E-Office & Docs", "ເອກະສານ E-Office"),
                 subtitle = BiText("In/Out Registry, PKI Sign & QR Seal", "ທະບຽນເອກະສານ, ລາຍເຊັນ & QR"),
@@ -174,6 +193,14 @@ fun MasterDashboardScreen(
                 metricBadge = "$pendingApprovals Pending",
                 icon = Icons.Filled.FactCheck, accentColor = SovereignGold,
                 onOpen = { vm.navigateTo(WireframeRoute.APPROVAL_INBOX) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 3, code = "FIN", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Financial Management", "ການເງິນ & ງົບປະມານ"),
+                subtitle = BiText("CAPEX, OPEX, Cash Flow & GL Audit", "CAPEX, OPEX, ກະແສເງິນສົດ & ກວດ GL"),
+                metricBadge = "${state.capexProposals.size} CAPEX",
+                icon = Icons.Filled.ShowChart, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.FINANCIAL_MANAGEMENT) }
             ),
             EnterpriseModuleCardItem(
                 number = 9, code = "M09", category = ModuleCategoryFilter.FINANCE_OPS,
@@ -232,6 +259,30 @@ fun MasterDashboardScreen(
                 onOpen = { vm.navigateTo(WireframeRoute.ESG_SUSTAINABILITY) }
             ),
             EnterpriseModuleCardItem(
+                number = 16, code = "SCM", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Supply Chain & Logistics", "ຕ່ອງໂສ້ການສະໜອງ"),
+                subtitle = BiText("Deliveries, WH Flows, Dispatch & Turns", "ຂົນສົ່ງ, ສາງ, ປ່ອຍລົດ & ໝູນວຽນ"),
+                metricBadge = "${state.supplierDeliveries.size} Shipments",
+                icon = Icons.Filled.LocalShipping, accentColor = SovereignGold,
+                onOpen = { vm.navigateTo(WireframeRoute.SUPPLY_CHAIN_LOGISTICS) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 18, code = "FAI", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Fleet AI & Dispatch", "AI ຍານພາຫະນະ & ຈັດສົ່ງ"),
+                subtitle = BiText("Predictive Routing, Auto-Dispatch & Fuel", "ເສັ້ນທາງສ້ອມ, ຈັດສົ່ງ AI & ນ້ຳມັນ"),
+                metricBadge = "${state.autoDispatchAssignments.size} Trips",
+                icon = Icons.Filled.AutoMode, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.FLEET_AI_DISPATCH) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 19, code = "IOT", category = ModuleCategoryFilter.FINANCE_OPS,
+                title = BiText("Smart Building IoT", "ອາຄານອັດສະລິຍະ IoT"),
+                subtitle = BiText("Occupancy, HVAC, Lighting & BMS Alerts", "ຄວາມໜາແໜ້ນ, ແອ, ໄຟ & ແຈ້ງເຕືອນ BMS"),
+                metricBadge = "${state.buildingFloorZones.size} Floors",
+                icon = Icons.Filled.Sensors, accentColor = EmeraldOperational,
+                onOpen = { vm.navigateTo(WireframeRoute.SMART_BUILDING_IOT) }
+            ),
+            EnterpriseModuleCardItem(
                 number = 14, code = "M14", category = ModuleCategoryFilter.INTEL_ADMIN,
                 title = BiText("Tasks & Projects", "ວຽກງານ & ໂຄງການ"),
                 subtitle = BiText("Milestones, Timelines & Progress", "ຕິດຕາມໂຄງການ & ຄວາມຄືບໜ້າ"),
@@ -254,6 +305,14 @@ fun MasterDashboardScreen(
                 metricBadge = "PDF / XLS",
                 icon = Icons.Filled.Assessment, accentColor = SapphireInfo,
                 onOpen = { vm.navigateTo(WireframeRoute.REPORTS) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 17, code = "AIA", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("Asset Intelligence", "ວິເຄາະອັດສະລິຍະຊັບສິນ"),
+                subtitle = BiText("Predictive RUL, Heatmap & Depreciation", "ຄາດຄະເນບຳລຸງ, ແຜນທີ່ & ຄ່າຫຼຸ້ຍຫ້ຽນ"),
+                metricBadge = "${state.predictiveForecasts.size} Alerts",
+                icon = Icons.Filled.AutoGraph, accentColor = SovereignNavy,
+                onOpen = { vm.navigateTo(WireframeRoute.ASSET_INTELLIGENCE) }
             ),
             EnterpriseModuleCardItem(
                 number = 17, code = "M17", category = ModuleCategoryFilter.INTEL_ADMIN,
@@ -286,6 +345,14 @@ fun MasterDashboardScreen(
                 metricBadge = "${state.enterpriseRisks.size} Risks",
                 icon = Icons.Filled.GridView, accentColor = CrimsonAlert,
                 onOpen = { vm.navigateTo(WireframeRoute.ENTERPRISE_RISK) }
+            ),
+            EnterpriseModuleCardItem(
+                number = 14, code = "SOC", category = ModuleCategoryFilter.INTEL_ADMIN,
+                title = BiText("IT & Cyber Ops", "ປະຕິບັດການ IT & ໄຊເບີ"),
+                subtitle = BiText("IT Assets, CVE Scan, ACL & IR Tickets", "ຊັບສິນ IT, ສະແກນ CVE & ແຈ້ງເຫດ SOC"),
+                metricBadge = "${state.vulnerabilityAlerts.count { it.status != "Patched" }} CVEs",
+                icon = Icons.Filled.Security, accentColor = SapphireInfo,
+                onOpen = { vm.navigateTo(WireframeRoute.IT_CYBER_OPS) }
             ),
             EnterpriseModuleCardItem(
                 number = 19, code = "M19", category = ModuleCategoryFilter.INTEL_ADMIN,

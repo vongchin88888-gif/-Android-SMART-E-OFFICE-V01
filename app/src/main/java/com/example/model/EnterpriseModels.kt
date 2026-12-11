@@ -130,12 +130,16 @@ enum class WireframeRoute(
     LOGIN(1, 0, BiText("Authentication", "ການຢືນຢັນຕົວຕົນ"), BiText("Login Page", "ໜ້າເຂົ້າສູ່ລະບົບ"), "wf_login"),
     MFA(2, 0, BiText("Authentication", "ການຢືນຢັນຕົວຕົນ"), BiText("MFA Verification", "ຢືນຢັນ 2 ຂັ້ນຕອນ (MFA)"), "wf_mfa"),
     MASTER_DASHBOARD(3, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Master Dashboard", "ແດຊບອດຫຼັກອົງກອນ"), "wf_dashboard"),
+    EXECUTIVE_GOVERNANCE(30, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Executive & Corporate Governance", "ບໍລິຫານລະດັບສູງ & ທຳມະພິບານ"), "wf_exec_gov"),
+    PROJECT_PORTFOLIO(31, 2, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Project & Portfolio Management (PPM)", "ຄຸ້ມຄອງໂຄງການ & ພອດໂຟລິໂອ (PPM)"), "wf_ppm"),
+    FINANCIAL_MANAGEMENT(32, 3, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Financial Management & Budgeting", "ຄຸ້ມຄອງການເງິນ & ງົບປະມານ"), "wf_fin_mgmt"),
     ORGANIZATION(4, 2, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Organization Management", "ໂຄງສ້າງອົງກອນ"), "wf_org"),
     EMPLOYEE_LIST(5, 3, BiText("People & HR", "ບຸກຄະລາກອນ"), BiText("Employee List", "ບັນຊີພະນັກງານ"), "wf_emp_list"),
     EMPLOYEE_PROFILE(6, 3, BiText("People & HR", "ບຸກຄະລາກອນ"), BiText("Employee Profile", "ປະຫວັດພະນັກງານ"), "wf_emp_profile"),
     ATTENDANCE(7, 4, BiText("People & HR", "ບຸກຄະລາກອນ"), BiText("Attendance Monitoring", "ຕິດຕາມການເຂົ້າ-ອອກວຽກ"), "wf_attendance"),
     LEAVE_HR(8, 5, BiText("People & HR", "ບຸກຄະລາກອນ"), BiText("Leave & HR Requests", "ການລາພັກ ແລະ HR"), "wf_leave"),
     PAYROLL(9, 6, BiText("People & HR", "ບຸກຄະລາກອນ"), BiText("Payroll Dashboard", "ບໍລິຫານເງິນເດືອນ"), "wf_payroll"),
+    HR_PAYROLL_HUB(29, 15, BiText("People & HR", "ບຸກຄະລາກອນ"), BiText("HR & Payroll Management", "ບໍລິຫານບຸກຄະລາກອນ & ເງິນເດືອນ"), "wf_hr_payroll"),
     EOFFICE_REGISTRY(10, 7, BiText("E-Office & Workflow", "ຫ້ອງການດິຈິຕອນ"), BiText("E-Office Registry", "ທະບຽນເອກະສານ E-Office"), "wf_eoffice"),
     DOCUMENT_SIGNATURE(11, 7, BiText("E-Office & Workflow", "ຫ້ອງການດິຈິຕອນ"), BiText("Document & Signature", "ລາຍລະອຽດ ແລະ ລາຍເຊັນ"), "wf_doc_sign"),
     WORKFLOW_DESIGNER(12, 8, BiText("E-Office & Workflow", "ຫ້ອງການດິຈິຕອນ"), BiText("Workflow Designer", "ອອກແບບຂັ້ນຕອນອະນຸມັດ"), "wf_workflow"),
@@ -147,12 +151,17 @@ enum class WireframeRoute(
     ASSETS(18, 13, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Asset Registry", "ທະບຽນຊັບສິນ"), "wf_assets"),
     HSE_MANAGEMENT(24, 9, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Health, Safety & Environment (HSE)", "ຄວາມປອດໄພ, ສຸຂະພາບ & ສິ່ງແວດລ້ອມ (HSE)"), "wf_hse"),
     ESG_SUSTAINABILITY(25, 10, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Energy, Sustainability & ESG", "ພະລັງງານ, ຄວາມຍືນຍົງ & ESG"), "wf_esg"),
+    SUPPLY_CHAIN_LOGISTICS(33, 16, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Supply Chain & Logistics", "ຕ່ອງໂສ້ການສະໜອງ & ໂລຈິສຕິກ"), "wf_supply_chain"),
+    FLEET_AI_DISPATCH(36, 18, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Enterprise Fleet AI & Dispatch", "AI ຍານພາຫະນະ & ຈັດສົ່ງອັດຕະໂນມັດ"), "wf_fleet_ai"),
+    SMART_BUILDING_IOT(35, 19, BiText("Finance & Operations", "ການເງິນ ແລະ ປະຕິບັດການ"), BiText("Smart Building IoT Integration", "ລະບົບອາຄານອັດສະລິຍະ IoT"), "wf_smart_bldg"),
     TASKS_PROJECTS(19, 14, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("Tasks & Projects", "ວຽກງານ ແລະ ໂຄງການ"), "wf_tasks"),
     REPORTS(20, 16, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("Reports & Analytics", "ລາຍງານ ແລະ ວິເຄາະ"), "wf_reports"),
+    ASSET_INTELLIGENCE(34, 17, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("Asset Intelligence & Analytics", "ວິເຄາະອັດສະລິຍະຊັບສິນ"), "wf_asset_intel"),
     AI_ASSISTANT(21, 17, BiText("Collaboration & Intelligence", "ການຮ່ວມມື ແລະ ວິເຄາະ"), BiText("AI Assistant & Quality", "ຜູ້ຊ່ວຍ AI ແລະ ຄຸນນະພາບຂໍ້ມູນ"), "wf_ai"),
     SECURITY_RBAC(22, 18, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Users, RBAC & Audit", "ຜູ້ໃຊ້, ສິດທິ ແລະ ກວດສອບ"), "wf_security"),
     LEGAL_COMPLIANCE(26, 12, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Legal & Regulatory Compliance", "ກົດໝາຍ & ການປະຕິບັດຕາມລະບຽບ"), "wf_legal"),
     ENTERPRISE_RISK(27, 13, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("Enterprise Risk Management (ERM)", "ບໍລິຫານຄວາມສ່ຽງອົງກອນ (ERM)"), "wf_erm"),
+    IT_CYBER_OPS(28, 14, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("IT & Cyber Security Ops (SOC)", "ປະຕິບັດການ IT & ຄວາມປອດໄພໄຊເບີ"), "wf_it_cyber"),
     SYSTEM_ADMIN(23, 19, BiText("Governance & Admin", "ຄວາມປອດໄພ ແລະ ລະບົບ"), BiText("System Administration", "ຕັ້ງຄ່າລະບົບຫຼັກ"), "wf_sysadmin")
 }
 
@@ -1146,6 +1155,438 @@ data class DemoRiskKriMonitor(
     val trendHistory: List<Float>,
     val lastCheckedLabel: String
 )
+
+data class DemoItInfraAsset(
+    val id: String,
+    val assetCode: String,
+    val hostname: String,
+    val assetType: String, // "Server", "Firewall / Net", "Endpoint", "Cloud / DB", "Biometric IoT"
+    val ipAddress: String,
+    val ownerDept: String,
+    val osFirmware: String,
+    val patchLevel: String,
+    val edrStatus: String, // "Protected", "Patch Pending", "Isolated"
+    val criticality: String, // "Tier 1", "Tier 2", "Tier 3"
+    val lastHeartbeat: String
+)
+
+data class DemoVulnerabilityAlert(
+    val id: String,
+    val cveId: String,
+    val title: String,
+    val affectedAssetCode: String,
+    val affectedAssetName: String,
+    val severity: String, // "Critical", "High", "Medium", "Low"
+    val cvssScore: Double,
+    val detectedAt: String,
+    val remediationAction: String,
+    val status: String // "Open", "Patching", "Patched"
+)
+
+data class DemoAccessControlLog(
+    val id: String,
+    val logCode: String,
+    val timestamp: String,
+    val actorName: String,
+    val roleLabel: String,
+    val sourceIp: String,
+    val resourceTarget: String,
+    val authMethod: String, // "SSO + Hardware MFA", "PKI Smartcard", "VPN Zero-Trust", "SSH Bastion"
+    val decision: String, // "Allowed", "MFA Challenged", "Blocked"
+    val anomalyNote: String
+)
+
+data class DemoCyberIncidentTicket(
+    val id: String,
+    val ticketCode: String,
+    val title: String,
+    val category: String, // "Phishing / BEC", "Malware / EDR", "Unauthorized Access", "DDoS / Network"
+    val severity: String, // "P1 Critical", "P2 High", "P3 Medium"
+    val affectedSystem: String,
+    val assignedAnalyst: String,
+    val slaTarget: String,
+    val openedAt: String,
+    val stage: String, // "New", "Triaging", "Contained", "Resolved"
+    val playbookSummary: String
+)
+
+data class DemoBoardMeeting(
+    val id: String,
+    val meetingCode: String,
+    val title: String,
+    val committee: String, // "Board of Directors", "Audit & Risk Committee", "Investment Committee", "ESG & Remuneration"
+    val dateLabel: String,
+    val timeWindow: String,
+    val location: String,
+    val chairperson: String,
+    val quorumPresent: Int,
+    val quorumRequired: Int,
+    val boardPackReady: Boolean,
+    val status: String, // "Scheduled", "In Session", "Completed"
+    val keyAgendaTopics: List<String>
+)
+
+data class DemoCorporateResolution(
+    val id: String,
+    val resolutionCode: String,
+    val title: String,
+    val category: String, // "Capital Investment", "Governance Charter", "Budget & Dividend", "Executive Appointment"
+    val sponsorDept: String,
+    val sessionDate: String,
+    val votesFor: Int,
+    val votesAgainst: Int,
+    val votesAbstain: Int,
+    val effectiveDate: String,
+    val status: String, // "Proposed", "In Voting", "Ratified", "Enacted"
+    val implementationNote: String
+)
+
+data class DemoExecutiveReport(
+    val id: String,
+    val reportCode: String,
+    val title: String,
+    val period: String,
+    val category: String, // "Financial", "Operations", "Risk & Compliance", "ESG & Board"
+    val ownerDept: String,
+    val preparedBy: String,
+    val updatedAt: String,
+    val classification: String, // "Board Confidential", "Restricted", "Internal"
+    val formatLabel: String, // "PDF + XLSX", "PDF", "Board Deck"
+    val status: String, // "Board Ready", "Pending Sign-Off", "Published"
+    val executiveSummary: String
+)
+
+data class DemoProjectCharter(
+    val id: String,
+    val projectCode: String,
+    val title: String,
+    val portfolioCategory: String, // "Energy Infrastructure", "Digital Transformation", "Corporate Governance", "ESG & Facilities"
+    val sponsorName: String,
+    val projectManager: String,
+    val departmentCode: String,
+    val budgetMlak: Double,
+    val spentMlak: Double,
+    val startMonthIdx: Int, // 0..11 (Jan..Dec)
+    val endMonthIdx: Int,   // 0..11 (Jan..Dec)
+    val progressPct: Int,
+    val healthStatus: String, // "On Track", "At Risk", "Delayed", "Completed"
+    val charterApproved: Boolean,
+    val objectiveSummary: String
+)
+
+data class DemoProjectMilestone(
+    val id: String,
+    val milestoneCode: String,
+    val projectCode: String,
+    val projectTitle: String,
+    val title: String,
+    val ownerName: String,
+    val dueDate: String,
+    val startWeek: Int,    // 1..24
+    val durationWeeks: Int, // 1..10
+    val progressPct: Int,
+    val isCriticalPath: Boolean,
+    val status: String // "Not Started", "In Progress", "Delayed", "Completed"
+)
+
+data class DemoResourceAllocation(
+    val id: String,
+    val allocationCode: String,
+    val resourceName: String,
+    val roleTitle: String,
+    val departmentCode: String,
+    val assignedProjectCode: String,
+    val assignedProjectTitle: String,
+    val allocatedPct: Int, // e.g. 60, 85, 115
+    val capacityPct: Int = 100,
+    val status: String // "Optimal", "Overallocated", "Available"
+)
+
+data class DemoCapexProposal(
+    val id: String,
+    val capexCode: String,
+    val title: String,
+    val assetCategory: String, // "Grid & Energy", "Digital & Cloud", "Facilities & ESG", "Fleet & Logistics"
+    val departmentCode: String,
+    val sponsorName: String,
+    val requestedMlak: Double,
+    val approvedMlak: Double,
+    val committedMlak: Double,
+    val npvMlak: Double,
+    val irrPct: Double,
+    val fiscalYear: String,
+    val stage: String, // "Business Case", "CFO Review", "Board Approved", "Disbursing"
+    val status: String // "Pending Review", "Approved", "Active"
+)
+
+data class DemoOpexCostCenter(
+    val id: String,
+    val costCenterCode: String,
+    val departmentCode: String,
+    val categoryName: String,
+    val annualBudgetMlak: Double,
+    val ytdActualMlak: Double,
+    val committedMlak: Double,
+    val monthlyRunRateMlak: Double,
+    val variancePct: Double, // negative = under budget, positive = overrun risk
+    val alertLevel: String // "On Budget", "Watchlist", "Overrun"
+)
+
+data class DemoCashFlowPeriod(
+    val id: String,
+    val periodCode: String,
+    val monthLabel: String,
+    val operatingInflowMlak: Double,
+    val investingOutflowMlak: Double,
+    val financingNetMlak: Double,
+    val openingBalanceMlak: Double,
+    val closingBalanceMlak: Double,
+    val isActual: Boolean
+)
+
+data class DemoLedgerAuditEntry(
+    val id: String,
+    val voucherCode: String,
+    val postingDate: String,
+    val glAccountCode: String,
+    val glAccountName: String,
+    val departmentCode: String,
+    val description: String,
+    val debitMlak: Double,
+    val creditMlak: Double,
+    val postedBy: String,
+    val auditStatus: String, // "Pending Audit", "Verified", "Flagged"
+    val reconciliationNote: String
+)
+
+data class DemoSupplierDelivery(
+    val id: String,
+    val shipmentCode: String,
+    val poRef: String,
+    val supplierName: String,
+    val itemSummary: String,
+    val originHub: String,
+    val destinationDepot: String,
+    val etaDate: String,
+    val progressPct: Int,
+    val status: String, // "Dispatched", "In Transit", "Customs Hold", "Delivered"
+    val customsCleared: Boolean
+)
+
+data class DemoWarehouseFlowMovement(
+    val id: String,
+    val movementCode: String,
+    val skuCode: String,
+    val itemName: String,
+    val warehouseZone: String,
+    val movementType: String, // "Inbound Receipt", "Outbound Issue", "Inter-Depot Transfer"
+    val quantity: Int,
+    val unit: String,
+    val stockAfter: Int,
+    val timestampLabel: String,
+    val handledBy: String,
+    val status: String // "Pending QC", "Posted"
+)
+
+data class DemoLogisticsDispatch(
+    val id: String,
+    val dispatchCode: String,
+    val routeTitle: String,
+    val originDepot: String,
+    val destinationSite: String,
+    val carrierVehicle: String,
+    val driverName: String,
+    val departureWindow: String,
+    val cargoWeightKg: Int,
+    val priority: String, // "Urgent", "Standard"
+    val status: String // "Scheduled", "Loading", "En Route", "Completed"
+)
+
+data class DemoInventoryTurnoverMetric(
+    val id: String,
+    val categoryCode: String,
+    val categoryName: String,
+    val avgInventoryMlak: Double,
+    val annualCogsMlak: Double,
+    val turnoverRatio: Double,
+    val daysOnHand: Int,
+    val targetRatio: Double,
+    val stockoutRisk: String, // "Optimal", "Slow-Moving", "Low Buffer"
+    val monthlyTurnoverTrend: List<Float>
+)
+
+data class DemoPredictiveMaintForecast(
+    val id: String,
+    val forecastCode: String,
+    val assetTag: String,
+    val assetName: String,
+    val assetClass: String, // "Grid Power", "Data Center", "HVAC & Power", "Heavy Fleet"
+    val siteLocation: String,
+    val healthScorePct: Int,
+    val failureRiskPct: Int,
+    val remainingUsefulDays: Int,
+    val sensorTrigger: String,
+    val recommendedAction: String,
+    val priority: String, // "Critical", "High", "Moderate", "Low"
+    val status: String // "Monitoring", "Work Order Queued", "Mitigated"
+)
+
+data class DemoAssetUtilizationRow(
+    val id: String,
+    val assetGroupCode: String,
+    val groupName: String,
+    val departmentCode: String,
+    val weeklySlotsPct: List<Int>, // 5 weekdays Mon..Fri utilization %
+    val avgUtilizationPct: Int,
+    val peakLoadPct: Int,
+    val idleHoursWeek: Int,
+    val status: String // "Optimal", "Over-Utilized", "Under-Utilized"
+)
+
+data class DemoAssetLifecycleCurve(
+    val id: String,
+    val curveCode: String,
+    val assetTag: String,
+    val assetName: String,
+    val departmentCode: String,
+    val acquisitionMlak: Double,
+    val salvageMlak: Double,
+    val currentBookMlak: Double,
+    val usefulLifeYears: Int,
+    val ageYears: Int,
+    val method: String, // "Straight-Line", "Double-Declining"
+    val yearlyBookValuesMlak: List<Float> // Yr 0..Yr 5
+)
+
+data class DemoAssetAutoAuditLog(
+    val id: String,
+    val auditEventCode: String,
+    val assetTag: String,
+    val assetName: String,
+    val triggerSource: String, // "RFID Gate", "IoT Telemetry", "GL Depreciation", "Maintenance Sensor"
+    val departmentCode: String,
+    val timestampLabel: String,
+    val deltaSummary: String,
+    val integrityHash: String,
+    val verificationState: String // "Auto-Verified", "Pending Review", "Escalated"
+)
+
+data class DemoBuildingFloorZone(
+    val id: String,
+    val floorCode: String, // "F1", "F2", "F3", "F4", "F5"
+    val floorName: String,
+    val zoneLabel: String,
+    val occupiedCount: Int,
+    val capacityCount: Int,
+    val co2Ppm: Int,
+    val activeBeacons: Int,
+    val mapNormX: Float,
+    val mapNormY: Float,
+    val mapNormW: Float,
+    val mapNormH: Float,
+    val status: String // "Available", "Optimal", "High Density"
+)
+
+data class DemoHvacClimateZone(
+    val id: String,
+    val hvacCode: String,
+    val floorCode: String,
+    val zoneName: String,
+    val currentTempC: Double,
+    val targetTempC: Double,
+    val humidityPct: Int,
+    val airflowMode: String, // "Auto Eco", "Cooling Boost", "Fresh Air Purge"
+    val ecoAutomationEnabled: Boolean,
+    val powerDrawKw: Double,
+    val status: String // "Optimal", "Eco Saving", "Thermal Alert"
+)
+
+data class DemoSmartLightingSchedule(
+    val id: String,
+    val circuitCode: String,
+    val floorCode: String,
+    val zoneName: String,
+    val scheduleWindow: String,
+    val scenePreset: String, // "Executive Daylight", "Focus 4000K", "Eco Dim 30%", "Night Security"
+    val brightnessPct: Int,
+    val daylightHarvesting: Boolean,
+    val powerWatts: Int,
+    val isOn: Boolean
+)
+
+data class DemoIotMaintenanceAlert(
+    val id: String,
+    val alertCode: String,
+    val sensorId: String,
+    val floorCode: String,
+    val equipmentName: String,
+    val faultCategory: String, // "HVAC Chiller", "Lighting Ballast", "Air Quality / CO2", "Access / Elevator"
+    val severity: String, // "Critical", "High", "Medium"
+    val detectedAt: String,
+    val autoRuleTriggered: String,
+    val assignedTechnician: String,
+    val status: String // "Triggered", "Dispatched", "Resolved"
+)
+
+data class DemoFleetPredictiveRoute(
+    val id: String,
+    val routeCode: String,
+    val vehiclePlate: String,
+    val vehicleModel: String,
+    val driverName: String,
+    val subsystemAlert: String,
+    val healthRiskPct: Int,
+    val kmToFailure: Int,
+    val recommendedWorkshop: String,
+    val detourKm: Double,
+    val downtimeSavedHrs: Int,
+    val vehicleNormX: Float,
+    val vehicleNormY: Float,
+    val workshopNormX: Float,
+    val workshopNormY: Float,
+    val status: String // "Routing Suggested", "Bay Booked", "Serviced"
+)
+
+data class DemoAutoDispatchAssignment(
+    val id: String,
+    val dispatchCode: String,
+    val tripTitle: String,
+    val departmentCode: String,
+    val originLabel: String,
+    val destinationLabel: String,
+    val departureWindow: String,
+    val distanceKm: Int,
+    val recommendedDriver: String,
+    val assignedPlate: String,
+    val vehicleModel: String,
+    val aiMatchScorePct: Int,
+    val driverProximityKm: Double,
+    val restHoursVerified: Double,
+    val estimatedFuelLiters: Double,
+    val co2SavedKg: Double,
+    val optimizationReason: String,
+    val status: String // "AI Proposed", "Auto-Dispatched", "In Transit", "Completed"
+)
+
+data class DemoFleetFuelMetric(
+    val id: String,
+    val vehiclePlate: String,
+    val vehicleModel: String,
+    val powertrain: String, // "Diesel 4WD", "Hybrid EV", "Diesel Van", "4x4 Utility"
+    val avgKmPerLiter: Double,
+    val targetKmPerLiter: Double,
+    val monthlyFuelLiters: Double,
+    val monthlyFuelCostMlak: Double,
+    val idleTimePct: Int,
+    val ecoDrivingScore: Int,
+    val co2GramsPerKm: Int,
+    val coachingApplied: Boolean,
+    val monthlyTrendKmL: List<Float> // 6 months Jul..Dec
+)
+
+
+
+
 
 
 
