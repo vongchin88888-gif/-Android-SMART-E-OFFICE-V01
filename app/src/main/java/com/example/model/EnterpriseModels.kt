@@ -130,6 +130,7 @@ enum class WireframeRoute(
     LOGIN(1, 0, BiText("Authentication", "ການຢືນຢັນຕົວຕົນ"), BiText("Login Page", "ໜ້າເຂົ້າສູ່ລະບົບ"), "wf_login"),
     MFA(2, 0, BiText("Authentication", "ການຢືນຢັນຕົວຕົນ"), BiText("MFA Verification", "ຢືນຢັນ 2 ຂັ້ນຕອນ (MFA)"), "wf_mfa"),
     MASTER_DASHBOARD(3, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Master Dashboard", "ແດຊບອດຫຼັກອົງກອນ"), "wf_dashboard"),
+    EA_AI_ARCHITECT(39, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Enterprise Architecture AI", "AI ສະຖາປັດຕະຍະກຳອົງກອນ (EA)"), "wf_ea_ai_architect"),
     PHASE0_BLUEPRINT(37, 0, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Phase 0 Blueprint (A–R)", "ແຜນແມ່ບົດ Phase 0 (A–R)"), "wf_blueprint_ar"),
     EXECUTIVE_GOVERNANCE(30, 1, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Executive & Corporate Governance", "ບໍລິຫານລະດັບສູງ & ທຳມະພິບານ"), "wf_exec_gov"),
     PROJECT_PORTFOLIO(31, 2, BiText("Executive & Core", "ບໍລິຫານ ແລະ ຫຼັກ"), BiText("Project & Portfolio Management (PPM)", "ຄຸ້ມຄອງໂຄງການ & ພອດໂຟລິໂອ (PPM)"), "wf_ppm"),

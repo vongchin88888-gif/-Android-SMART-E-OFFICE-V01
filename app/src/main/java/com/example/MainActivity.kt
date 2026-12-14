@@ -38,6 +38,7 @@ import com.example.util.DailyBackupWorkScheduler
 import com.example.util.LocaleThemeManager
 import com.example.util.LocalizedContextProvider
 import com.example.util.NetworkConnectivityMonitor
+import com.example.util.configureAppCheck
 import com.example.viewmodel.SmartOfficeViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -59,6 +60,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // STEP 1: Configure Firebase App Check with launch intent before any UI or Firebase calls
+        configureAppCheck(this, intent)
 
         // Initial edge-to-edge setup aligned with Sovereign Navy TopAppBar
         enableEdgeToEdge(

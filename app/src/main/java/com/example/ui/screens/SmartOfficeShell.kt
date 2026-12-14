@@ -251,6 +251,16 @@ private fun MainWorkspaceScaffold(
                     },
                     actions = {
                         IconButton(
+                            onClick = { vm.navigateTo(WireframeRoute.EA_AI_ARCHITECT) },
+                            modifier = Modifier.testTag("top_ea_ai_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = "Enterprise Architecture AI Studio",
+                                tint = SovereignGoldBright
+                            )
+                        }
+                        IconButton(
                             onClick = { vm.setGlobalSearchOpen(true) },
                             modifier = Modifier.testTag("top_global_search_button")
                         ) {
@@ -393,45 +403,73 @@ private fun MainWorkspaceScaffold(
             if (!isExpandedScreen) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 4.dp,
                     windowInsets = WindowInsets.navigationBars
                 ) {
+                    val isHome = state.workspaceMode == WorkspaceMode.PROTOTYPE &&
+                        state.currentWireframe == WireframeRoute.MASTER_DASHBOARD
+                    val isApprovals = state.workspaceMode == WorkspaceMode.PROTOTYPE &&
+                        state.currentWireframe == WireframeRoute.APPROVAL_INBOX
+                    val isEaAi = state.workspaceMode == WorkspaceMode.PROTOTYPE &&
+                        state.currentWireframe == WireframeRoute.EA_AI_ARCHITECT
+                    val isBlueprint = state.workspaceMode == WorkspaceMode.BLUEPRINT
+
                     NavigationBarItem(
-                        selected = state.workspaceMode == WorkspaceMode.PROTOTYPE && state.currentWireframe == WireframeRoute.MASTER_DASHBOARD,
+                        selected = isHome,
                         onClick = { vm.navigateTo(WireframeRoute.MASTER_DASHBOARD) },
-                        icon = { Icon(Icons.Filled.Dashboard, contentDescription = "Master Dashboard") },
-                        label = { Text(if (lang == AppLanguage.LO) "ຫຼັກ" else "Home") },
+                        icon = {
+                            Icon(
+                                imageVector = if (isHome) Icons.Filled.SpaceDashboard else Icons.Outlined.SpaceDashboard,
+                                contentDescription = "Master Dashboard"
+                            )
+                        },
+                        label = { Text(if (lang == AppLanguage.LO) "ຫຼັກ" else "Home", maxLines = 1) },
                         modifier = Modifier.testTag("nav_home")
                     )
                     NavigationBarItem(
-                        selected = state.workspaceMode == WorkspaceMode.PROTOTYPE && state.currentWireframe == WireframeRoute.APPROVAL_INBOX,
+                        selected = isApprovals,
                         onClick = { vm.navigateTo(WireframeRoute.APPROVAL_INBOX) },
                         icon = {
                             BadgedBox(badge = { if (pendingApprovals > 0) Badge { Text("$pendingApprovals") } }) {
-                                Icon(Icons.Filled.FactCheck, contentDescription = "Approvals")
+                                Icon(
+                                    imageVector = if (isApprovals) Icons.Filled.FactCheck else Icons.Outlined.FactCheck,
+                                    contentDescription = "Approvals"
+                                )
                             }
                         },
-                        label = { Text(if (lang == AppLanguage.LO) "ອະນຸມັດ" else "Approvals") },
+                        label = { Text(if (lang == AppLanguage.LO) "ອະນຸມັດ" else "Approvals", maxLines = 1) },
                         modifier = Modifier.testTag("nav_approvals")
                     )
                     NavigationBarItem(
-                        selected = state.workspaceMode == WorkspaceMode.PROTOTYPE && state.currentWireframe == WireframeRoute.ATTENDANCE,
-                        onClick = { vm.navigateTo(WireframeRoute.ATTENDANCE) },
-                        icon = { Icon(Icons.Filled.MyLocation, contentDescription = "GPS Attendance") },
-                        label = { Text(if (lang == AppLanguage.LO) "ເຂົ້າວຽກ" else "GPS/ZK") },
-                        modifier = Modifier.testTag("nav_attendance")
+                        selected = isEaAi,
+                        onClick = { vm.navigateTo(WireframeRoute.EA_AI_ARCHITECT) },
+                        icon = {
+                            Icon(
+                                imageVector = if (isEaAi) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                contentDescription = "Enterprise Architecture AI",
+                                tint = if (isEaAi) SovereignGold else LocalContentColor.current
+                            )
+                        },
+                        label = { Text(if (lang == AppLanguage.LO) "EA AI" else "EA AI", maxLines = 1) },
+                        modifier = Modifier.testTag("nav_ea_ai")
                     )
                     NavigationBarItem(
-                        selected = state.workspaceMode == WorkspaceMode.BLUEPRINT,
+                        selected = isBlueprint,
                         onClick = { vm.setWorkspaceMode(WorkspaceMode.BLUEPRINT) },
-                        icon = { Icon(Icons.Filled.Architecture, contentDescription = "Phase 0 Blueprint") },
-                        label = { Text(if (lang == AppLanguage.LO) "ແຜນ A–R" else "Blueprint") },
+                        icon = {
+                            Icon(
+                                imageVector = if (isBlueprint) Icons.Filled.Architecture else Icons.Outlined.Architecture,
+                                contentDescription = "Phase 0 Blueprint"
+                            )
+                        },
+                        label = { Text(if (lang == AppLanguage.LO) "ແຜນ A–R" else "Blueprint", maxLines = 1) },
                         modifier = Modifier.testTag("nav_blueprint")
                     )
                     NavigationBarItem(
                         selected = false,
                         onClick = onOpenDrawer,
                         icon = { Icon(Icons.Filled.Apps, contentDescription = "All 19 Modules") },
-                        label = { Text(if (lang == AppLanguage.LO) "19 ໂມດູນ" else "Modules") },
+                        label = { Text(if (lang == AppLanguage.LO) "19 ໂມດູນ" else "Modules", maxLines = 1) },
                         modifier = Modifier.testTag("nav_all_modules")
                     )
                 }
@@ -527,6 +565,7 @@ private fun MainWorkspaceScaffold(
                                 WireframeRoute.LOGIN -> LoginWireframeScreen(state, vm)
                                 WireframeRoute.MFA -> MfaWireframeScreen(state, vm)
                                 WireframeRoute.MASTER_DASHBOARD -> MasterDashboardScreen(state, vm)
+                                WireframeRoute.EA_AI_ARCHITECT -> EnterpriseArchitectureAiScreen(state = state, vm = vm)
                                 WireframeRoute.PHASE0_BLUEPRINT -> BlueprintHubScreen(state = state, vm = vm)
                                 WireframeRoute.EXECUTIVE_GOVERNANCE -> ExecutiveGovernanceWireframeScreen(state, vm)
                                 WireframeRoute.PROJECT_PORTFOLIO -> ProjectPortfolioWireframeScreen(state, vm)

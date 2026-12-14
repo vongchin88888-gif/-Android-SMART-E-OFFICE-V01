@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -29,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BlueprintDeliverablesJtoR
+import com.example.data.CloudflareEdgeConnectionStatus
 import com.example.data.DemoRepository
 import com.example.data.EnterpriseModuleKey
 import com.example.data.RbacAccessEvaluator
@@ -408,54 +411,54 @@ fun MasterDashboardScreen(
         ) {
             item { DemoDataBanner(lang = lang, role = state.currentRole) }
 
-            // Executive Hero Banner
+            // Modern Asymmetric Executive & Enterprise Architecture AI Hero Canvas
             item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(172.dp)
+                        .heightIn(min = 216.dp)
                         .clip(MaterialTheme.shapes.large)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_lhse_hero_1796545731517),
+                        painter = painterResource(id = R.drawable.img_ea_ai_hero_banner_1797214965754),
                         contentDescription = stringResource(R.string.cd_hero_banner),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.matchParentSize()
                     )
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .matchParentSize()
                             .background(
-                                Brush.horizontalGradient(
+                                Brush.linearGradient(
                                     colors = listOf(
-                                        SovereignNavyDeep.copy(alpha = 0.94f),
-                                        SovereignNavy.copy(alpha = 0.72f),
-                                        Color.Transparent
+                                        ObsidianCanvas.copy(alpha = 0.94f),
+                                        SovereignNavyDeep.copy(alpha = 0.78f),
+                                        ObsidianCanvas.copy(alpha = 0.56f)
                                     )
                                 )
                             )
                     )
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StatusBadge(text = "ONE PLATFORM • 19 MODULES", toneColor = SovereignGoldBright)
-                                StatusBadge(text = "5 DEPTS", toneColor = EmeraldOperational)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StatusBadge(text = "19 MODULES", toneColor = SovereignGoldBright)
+                                StatusBadge(text = "TOGAF EA AI", toneColor = AiMintGlow)
                             }
                             Surface(
                                 shape = CircleShape,
                                 color = Color.White,
-                                border = BorderStroke(1.5.dp, SovereignGoldBright),
-                                shadowElevation = 4.dp,
-                                modifier = Modifier.size(46.dp)
+                                border = BorderStroke(2.dp, SovereignGoldBright),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_lhse_official_logo_1796970305696),
@@ -472,21 +475,182 @@ fun MasterDashboardScreen(
                             Text(
                                 text = stringResource(R.string.org_full_name),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = SovereignGoldBright
+                                color = ChampagneMist,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = stringResource(R.string.platform_name),
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = Color.White
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (lang == AppLanguage.LO)
-                                    "ແດຊບອດຫຼັກລວມສູນ • ຖານຂໍ້ມູນ PostgreSQL ດຽວ • 19 ໂມດູນເຊື່ອມໂຍງ"
+                                    "ແພລດຟອມບໍລິຫານອັດສະລິຍະ • Cloud Firestore + Cloudflare Edge + Gemini EA AI"
                                 else
-                                    "Central Digital Workplace • Single PostgreSQL Source of Truth",
+                                    "Executive Digital Command • Cloud Firestore + Cloudflare Edge + Gemini EA AI",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.88f)
+                                color = Color.White.copy(alpha = 0.86f)
                             )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { vm.navigateTo(WireframeRoute.EA_AI_ARCHITECT) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SovereignGold,
+                                    contentColor = ObsidianCanvas
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dashboard_hero_ea_ai_btn")
+                            ) {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (lang == AppLanguage.LO) "EA AI ສະຖາປັດຕະຍະກຳ" else "EA AI Architect",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                onClick = { vm.setCloudSyncSheetOpen(open = true, initialTab = 3) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                modifier = Modifier
+                                    .weight(0.9f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dashboard_hero_edge_cf_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Bolt,
+                                        contentDescription = null,
+                                        tint = SovereignGoldBright,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Edge CF",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bento TOGAF 4-Layer Enterprise Architecture AI Spotlight
+            item {
+                val syncedRatio = (state.syncedModulesMap.size * 100 / 19).coerceIn(0, 100)
+                val techScore = when (state.cloudflareEdge.connectionStatus) {
+                    CloudflareEdgeConnectionStatus.AUTH_VERIFIED -> 96
+                    CloudflareEdgeConnectionStatus.CONNECTED -> 91
+                    else -> 84
+                }
+                val businessScore = if (pendingApprovals <= 5) 92 else 85
+                val appScore = if (state.rbacSecurityPolicy.enforceRoleRestrictions) 94 else 82
+
+                Card(
+                    onClick = { vm.navigateTo(WireframeRoute.EA_AI_ARCHITECT) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_ea_togaf_bento_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(SovereignGold.copy(alpha = 0.11f), Color.Transparent),
+                                        center = Offset(size.width * 0.92f, 0f),
+                                        radius = size.width * 0.55f
+                                    )
+                                )
+                            }
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SovereignNavy,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Hub,
+                                            contentDescription = null,
+                                            tint = SovereignGoldBright,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text(
+                                        text = if (lang == AppLanguage.LO)
+                                            "TOGAF Enterprise Architecture AI"
+                                        else
+                                            "TOGAF Enterprise Architecture AI",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (lang == AppLanguage.LO)
+                                            "ກົດເພື່ອວິເຄາະສະຖາປັດຕະຍະກຳ & ປັບປຸງ UX/UI ດ້ວຍ Gemini"
+                                        else
+                                            "Tap for live Gemini architecture audit & UX optimizer",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.ArrowForwardIos,
+                                contentDescription = "Open Enterprise Architecture AI",
+                                tint = SovereignGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            EaMiniBentoPill("Biz", "$businessScore%", SovereignGold, Modifier.weight(1f))
+                            EaMiniBentoPill("Data", "$syncedRatio%", ElectricCyan, Modifier.weight(1f))
+                            EaMiniBentoPill("App", "$appScore%", AiIndigo, Modifier.weight(1f))
+                            EaMiniBentoPill("Tech", "$techScore%", AiMintGlow, Modifier.weight(1f))
                         }
                     }
                 }
@@ -704,7 +868,7 @@ private fun EnterpriseModuleGridCard(
     Card(
         onClick = module.onOpen,
         modifier = modifier
-            .heightIn(min = 152.dp)
+            .heightIn(min = 160.dp)
             .testTag("module_grid_card_${module.code.lowercase()}"),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
@@ -714,42 +878,53 @@ private fun EnterpriseModuleGridCard(
                 MaterialTheme.colorScheme.surface
             }
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDenied) 0.dp else 2.dp),
         border = BorderStroke(
             width = 1.dp,
             color = when {
                 isDenied -> CrimsonAlert.copy(alpha = 0.35f)
-                isReadOnly -> AmberWarning.copy(alpha = 0.4f)
-                else -> MaterialTheme.colorScheme.outlineVariant
+                isReadOnly -> AmberWarning.copy(alpha = 0.45f)
+                else -> cardAccent.copy(alpha = 0.24f)
             }
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(cardAccent.copy(alpha = 0.10f), Color.Transparent),
+                            center = Offset(0f, 0f),
+                            radius = size.width * 0.9f
+                        )
+                    )
+                }
+                .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Row: Icon + Module Number + Live Metric Pill
+            // Top Row: Elevated Tonal Icon + Module Code + Live Metric Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(cardAccent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = cardAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.26f)),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(
-                        imageVector = if (isDenied) Icons.Filled.Lock else module.icon,
-                        contentDescription = module.title.get(lang),
-                        tint = cardAccent,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isDenied) Icons.Filled.Lock else module.icon,
+                            contentDescription = module.title.get(lang),
+                            tint = cardAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = module.code,
                         style = MaterialTheme.typography.labelSmall,
@@ -813,3 +988,40 @@ private fun EnterpriseModuleGridCard(
         }
     }
 }
+
+@Composable
+private fun EaMiniBentoPill(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = accent.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = MonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}
+

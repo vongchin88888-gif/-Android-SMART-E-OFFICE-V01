@@ -50,3 +50,12 @@ val DarkOutline = Color(0xFF3A4E6C)
 val DarkOutlineVariant = Color(0xFF233550)
 val DarkOnSurface = Color(0xFFF1F5F9)
 val DarkOnSurfaceVariant = Color(0xFFA8B8CE)
+
+// Modern Enterprise Architecture AI & Bento Surface Accents
+val ObsidianCanvas = Color(0xFF061121)
+val SovereignSlate = Color(0xFF132642)
+val ElectricCyan = Color(0xFF0EA5E9)
+val AiIndigo = Color(0xFF4F46E5)
+val AiMintGlow = Color(0xFF10B981)
+val ChampagneMist = Color(0xFFF5D076)
+

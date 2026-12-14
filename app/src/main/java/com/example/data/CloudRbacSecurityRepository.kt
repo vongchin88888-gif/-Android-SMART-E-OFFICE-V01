@@ -469,6 +469,7 @@ object RbacAccessEvaluator {
         WireframeRoute.LOGIN,
         WireframeRoute.MFA,
         WireframeRoute.MASTER_DASHBOARD,
+        WireframeRoute.EA_AI_ARCHITECT,
         WireframeRoute.PHASE0_BLUEPRINT,
         WireframeRoute.SECURITY_RBAC,
         WireframeRoute.CLOUD_AUDIT_LOGS -> null
