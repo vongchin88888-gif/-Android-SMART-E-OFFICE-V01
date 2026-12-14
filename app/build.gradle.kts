@@ -20,6 +20,11 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField(
+      "String",
+      "CLOUDFLARE_WORKER_BASE_URL",
+      "\"https://android-smart-e-office-v01.vongchin88888.workers.dev\""
+    )
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
