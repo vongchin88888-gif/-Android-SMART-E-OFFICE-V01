@@ -13,12 +13,16 @@ import com.example.data.CloudModuleState
 import com.example.data.CloudRbacSecurityPolicy
 import com.example.data.CloudRbacSecurityRepository
 import com.example.data.CloudUserPermission
+import com.example.data.CloudflareEdgeConnectionStatus
+import com.example.data.CloudflareEdgeGatewayState
+import com.example.data.CloudflareEdgeRepository
 import com.example.data.DEFAULT_EXECUTIVE_ONLY_MODULES
 import com.example.data.DEFAULT_STAFF_READABLE_MODULES
 import com.example.data.DEFAULT_STAFF_WRITABLE_MODULES
 import com.example.data.DemoRepository
 import com.example.data.EnterpriseModuleKey
 import com.example.data.LhseCloudRepository
+import com.example.data.MatrixCellPermission
 import com.example.data.ModuleAccessLevel
 import com.example.data.ModuleCloudCodec
 import com.example.data.OperationType
@@ -235,7 +239,9 @@ data class SmartOfficeUiState(
     val rbacSecurityPolicy: CloudRbacSecurityPolicy = CloudRbacSecurityPolicy(),
     val managedUserPermissions: List<CloudUserPermission> = emptyList(),
     val isSavingSecurityPolicy: Boolean = false,
-    val securityActionFeedback: String? = null
+    val securityActionFeedback: String? = null,
+    // Cloudflare Workers Edge Cache & Firebase Auth Proxy Layer State
+    val cloudflareEdge: CloudflareEdgeGatewayState = CloudflareEdgeGatewayState()
 ) {
     val isCloudOnline: Boolean
         get() = isDeviceOnline && isFirestoreNetworkEnabled && !isServingFromCache
@@ -252,8 +258,10 @@ class SmartOfficeViewModel(
     private val networkMonitor: NetworkConnectivityMonitor? = null,
     private val backupRepository: CloudBackupRetentionRepository? = null,
     private val backupScheduler: DailyBackupWorkScheduler? = null,
-    private val rbacSecurityRepository: CloudRbacSecurityRepository? = null
+    private val rbacSecurityRepository: CloudRbacSecurityRepository? = null,
+    private val cloudflareEdgeRepository: CloudflareEdgeRepository? = null
 ) : ViewModel() {
+    private val initialEdgeValidation = cloudflareEdgeRepository?.endpointValidation
     private val _uiState = MutableStateFlow(
         SmartOfficeUiState(
             signedInUid = currentUserId,
@@ -261,7 +269,17 @@ class SmartOfficeViewModel(
             signedInEmail = signedInEmail,
             cloudSyncConnected = cloudRepository != null && !currentUserId.isNullOrBlank(),
             cloudSyncStatus = if (cloudRepository != null && !currentUserId.isNullOrBlank()) "Connecting..." else "Local Session",
-            isDeviceOnline = networkMonitor?.isCurrentlyOnline() ?: true
+            isDeviceOnline = networkMonitor?.isCurrentlyOnline() ?: true,
+            cloudflareEdge = CloudflareEdgeGatewayState(
+                endpointUrl = initialEdgeValidation?.normalizedUrl.orEmpty(),
+                isEndpointConfigured = initialEdgeValidation?.isConfiguredAndSafe == true,
+                endpointValidationReason = initialEdgeValidation?.reason,
+                connectionStatus = if (initialEdgeValidation?.isConfiguredAndSafe == true) {
+                    CloudflareEdgeConnectionStatus.CHECKING
+                } else {
+                    CloudflareEdgeConnectionStatus.UNCONFIGURED
+                }
+            )
         )
     )
     val uiState: StateFlow<SmartOfficeUiState> = _uiState.asStateFlow()
@@ -377,6 +395,9 @@ class SmartOfficeViewModel(
         }
         if (backupRepository != null && !currentUserId.isNullOrBlank()) {
             initializeBackupAndRetention(backupRepository, currentUserId)
+        }
+        if (cloudflareEdgeRepository?.endpointValidation?.isConfiguredAndSafe == true) {
+            probeCloudflareEdgeHealth()
         }
     }
 
@@ -1475,6 +1496,92 @@ class SmartOfficeViewModel(
         updateRbacSecurityPolicy(next, "Applied Security Preset: $presetCode")
     }
 
+    fun publishRbacMatrixOverrides(
+        rawMatrix: Map<String, String>,
+        summaryNote: String = "Visual RBAC Matrix synced to Firestore Security Rules"
+    ) {
+        val cur = _uiState.value.rbacSecurityPolicy
+        val sanitized = RbacAccessEvaluator.sanitizeRoleModuleMatrix(rawMatrix)
+        // Compact out entries that exactly match the baseline tier rule so Firestore policy stays crisp & readable
+        val compacted = sanitized.filter { (key, value) ->
+            val parts = key.split("__")
+            val role = RbacRole.entries.firstOrNull { it.name == parts.getOrNull(0) } ?: return@filter false
+            val mod = EnterpriseModuleKey.entries.firstOrNull { it.name == parts.getOrNull(1) } ?: return@filter false
+            val baseline = RbacAccessEvaluator.baselineCellPermission(role, mod, cur)
+            value != baseline.code
+        }
+        updateRbacSecurityPolicy(
+            updatedPolicy = cur.copy(
+                roleModuleMatrix = compacted,
+                policyNotes = summaryNote.take(300)
+            ),
+            actionSummary = "Published Visual RBAC Matrix (${compacted.size} custom cell rules)"
+        )
+    }
+
+    fun applyMatrixTemplate(templateCode: String) {
+        val cur = _uiState.value.rbacSecurityPolicy
+        val nextMatrix = mutableMapOf<String, String>()
+        val summary = when (templateCode) {
+            "ZERO_TRUST_LOCKDOWN" -> {
+                // Officers restricted strictly to their specialty modules; Staff only Attendance & Leave; Auditor read-only except IoT
+                listOf(
+                    RbacRole.FINANCE_OFFICER,
+                    RbacRole.HR_OFFICER,
+                    RbacRole.PROCUREMENT_OFFICER,
+                    RbacRole.FLEET_OFFICER,
+                    RbacRole.DOCUMENT_OFFICER
+                ).forEach { officer ->
+                    EnterpriseModuleKey.entries.forEach { mod ->
+                        if (!RbacAccessEvaluator.isOfficerSpecialtyModule(officer, mod) &&
+                            mod != EnterpriseModuleKey.M04_ATTENDANCE &&
+                            mod != EnterpriseModuleKey.M05_LEAVE_HR
+                        ) {
+                            nextMatrix[RbacAccessEvaluator.matrixCellKey(officer, mod)] = MatrixCellPermission.DENY.code
+                        }
+                    }
+                }
+                EnterpriseModuleKey.entries.forEach { mod ->
+                    val perm = when (mod) {
+                        EnterpriseModuleKey.M04_ATTENDANCE, EnterpriseModuleKey.M05_LEAVE_HR -> MatrixCellPermission.RW
+                        EnterpriseModuleKey.M07_EOFFICE, EnterpriseModuleKey.M12_MEETINGS_LEGAL -> MatrixCellPermission.READ
+                        else -> MatrixCellPermission.DENY
+                    }
+                    nextMatrix[RbacAccessEvaluator.matrixCellKey(RbacRole.EMPLOYEE, mod)] = perm.code
+                }
+                "Zero-Trust Lockdown Matrix Template applied"
+            }
+            "DEPT_AUTONOMY" -> {
+                // Department Officers get R/W on adjacent operational modules & Read on M02/M14/M16; Dept Head full R/W
+                listOf(
+                    RbacRole.FINANCE_OFFICER to EnterpriseModuleKey.M13_ASSETS_ERM,
+                    RbacRole.FINANCE_OFFICER to EnterpriseModuleKey.M10_PROC_ESG,
+                    RbacRole.HR_OFFICER to EnterpriseModuleKey.M02_PPM_ORG,
+                    RbacRole.PROCUREMENT_OFFICER to EnterpriseModuleKey.M13_ASSETS_ERM,
+                    RbacRole.FLEET_OFFICER to EnterpriseModuleKey.M16_SUPPLY_CHAIN,
+                    RbacRole.DOCUMENT_OFFICER to EnterpriseModuleKey.M15_HR_NOTIF
+                ).forEach { (role, mod) ->
+                    nextMatrix[RbacAccessEvaluator.matrixCellKey(role, mod)] = MatrixCellPermission.RW.code
+                }
+                nextMatrix[RbacAccessEvaluator.matrixCellKey(RbacRole.EMPLOYEE, EnterpriseModuleKey.M14_TASKS_CYBER)] = MatrixCellPermission.READ.code
+                "Departmental Autonomy Matrix Template applied"
+            }
+            "AUDIT_HARDENED" -> {
+                // Auditor gets Read-Only everywhere (explicitly enforced); Dept Head Read-Only on Payroll & Exec Gov
+                nextMatrix[RbacAccessEvaluator.matrixCellKey(RbacRole.DEPT_HEAD, EnterpriseModuleKey.M01_EXEC_GOV)] = MatrixCellPermission.READ.code
+                nextMatrix[RbacAccessEvaluator.matrixCellKey(RbacRole.DEPT_HEAD, EnterpriseModuleKey.M06_PAYROLL)] = MatrixCellPermission.READ.code
+                nextMatrix[RbacAccessEvaluator.matrixCellKey(RbacRole.SYSTEM_ADMIN, EnterpriseModuleKey.M06_PAYROLL)] = MatrixCellPermission.READ.code
+                nextMatrix[RbacAccessEvaluator.matrixCellKey(RbacRole.SYSTEM_ADMIN, EnterpriseModuleKey.M03_FIN_MGMT)] = MatrixCellPermission.READ.code
+                "Separation-of-Duties Audit Matrix Template applied"
+            }
+            else -> {
+                // RESET_BASELINE
+                "Reset RBAC Matrix overrides to baseline tier policy"
+            }
+        }
+        publishRbacMatrixOverrides(nextMatrix, summary)
+    }
+
     fun saveManagedUserPermission(record: CloudUserPermission, isNew: Boolean) {
         val secRepo = rbacSecurityRepository ?: return
         val curState = _uiState.value
@@ -1588,6 +1695,304 @@ class SmartOfficeViewModel(
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Cloudflare Workers Edge Cache & Firebase Auth Proxy Layer Actions
+    // -------------------------------------------------------------------------
+
+    fun toggleCloudflareEdgeCache(enabled: Boolean) {
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    edgeCacheEnabled = enabled,
+                    lastActionMessage = if (enabled) {
+                        "Cloudflare Edge read-through caching enabled (${cur.cloudflareEdge.edgeTtlSeconds}s TTL)"
+                    } else {
+                        "Cloudflare Edge caching paused — direct Firestore reads only"
+                    }
+                )
+            )
+        }
+    }
+
+    fun toggleCloudflareAuthProxy(enabled: Boolean) {
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    authProxyEnabled = enabled,
+                    lastActionMessage = if (enabled) {
+                        "Firebase ID Token edge verification proxy active"
+                    } else {
+                        "Edge auth verification proxy paused"
+                    }
+                )
+            )
+        }
+    }
+
+    fun setCloudflareEdgeTtl(ttlSeconds: Int) {
+        val safeTtl = ttlSeconds.coerceIn(10, 3600)
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    edgeTtlSeconds = safeTtl,
+                    lastActionMessage = "Cloudflare Edge Cache TTL set to ${safeTtl}s"
+                )
+            )
+        }
+    }
+
+    fun clearCloudflareEdgeFeedback() {
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    lastActionMessage = null,
+                    lastErrorMessage = null
+                )
+            )
+        }
+    }
+
+    fun probeCloudflareEdgeHealth() {
+        val repo = cloudflareEdgeRepository ?: return
+        if (!repo.endpointValidation.isConfiguredAndSafe) {
+            _uiState.update { cur ->
+                cur.copy(
+                    cloudflareEdge = cur.cloudflareEdge.copy(
+                        connectionStatus = CloudflareEdgeConnectionStatus.UNCONFIGURED,
+                        lastErrorMessage = repo.endpointValidation.reason
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    isBusy = true,
+                    connectionStatus = CloudflareEdgeConnectionStatus.CHECKING,
+                    lastErrorMessage = null
+                )
+            )
+        }
+        viewModelScope.launch {
+            repo.checkEdgeHealth()
+                .onSuccess { res ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            cloudflareEdge = cur.cloudflareEdge.copy(
+                                isBusy = false,
+                                connectionStatus = CloudflareEdgeConnectionStatus.CONNECTED,
+                                edgeColo = res.dto.edgeColo,
+                                edgeCountry = res.dto.edgeCountry,
+                                kvBound = res.dto.kvBound,
+                                lastCfRay = res.cfRay,
+                                lastLatencyMs = res.latencyMs,
+                                lastActionMessage = "Edge PoP ${res.dto.edgeColo} (${res.dto.edgeCountry}) healthy • ${res.latencyMs}ms",
+                                lastErrorMessage = null
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            cloudflareEdge = cur.cloudflareEdge.copy(
+                                isBusy = false,
+                                connectionStatus = CloudflareEdgeConnectionStatus.ERROR,
+                                lastErrorMessage = err.localizedMessage ?: "Cloudflare Edge unreachable"
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun verifyFirebaseSessionViaCloudflareProxy(forceRefreshToken: Boolean = false) {
+        val repo = cloudflareEdgeRepository ?: return
+        if (!repo.endpointValidation.isConfiguredAndSafe) {
+            _uiState.update { cur ->
+                cur.copy(
+                    cloudflareEdge = cur.cloudflareEdge.copy(
+                        connectionStatus = CloudflareEdgeConnectionStatus.UNCONFIGURED,
+                        lastErrorMessage = repo.endpointValidation.reason
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    isBusy = true,
+                    lastErrorMessage = null
+                )
+            )
+        }
+        viewModelScope.launch {
+            repo.verifyAuthViaEdgeProxy(forceRefreshToken)
+                .onSuccess { res ->
+                    val stamp = currentTimeStampLabel()
+                    syncAuditToCloud(
+                        action = "CLOUDFLARE_AUTH_PROXY_VERIFIED",
+                        target = "PoP ${res.dto.edgeColo} • ${res.latencyMs}ms (RS256 JWT)",
+                        scopeCheck = "Firebase ID Token verified at Cloudflare Edge"
+                    )
+                    _uiState.update { cur ->
+                        cur.copy(
+                            cloudflareEdge = cur.cloudflareEdge.copy(
+                                isBusy = false,
+                                connectionStatus = CloudflareEdgeConnectionStatus.AUTH_VERIFIED,
+                                edgeColo = res.dto.edgeColo,
+                                edgeCountry = res.dto.edgeCountry,
+                                lastCfRay = res.cfRay,
+                                lastLatencyMs = res.latencyMs,
+                                lastVerifiedUid = res.dto.uid,
+                                lastVerifiedEmail = res.dto.email,
+                                lastVerifiedAtLabel = stamp,
+                                lastTokenExpEpochSec = res.dto.expiresAtEpochSec,
+                                lastActionMessage = "RS256 Firebase JWT verified at ${res.dto.edgeColo} (${res.latencyMs}ms)",
+                                lastErrorMessage = null
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            cloudflareEdge = cur.cloudflareEdge.copy(
+                                isBusy = false,
+                                connectionStatus = CloudflareEdgeConnectionStatus.ERROR,
+                                lastErrorMessage = err.localizedMessage ?: "Edge Auth Proxy verification failed"
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun fetchModuleThroughCloudflareEdge(
+        key: EnterpriseModuleKey,
+        bypassCache: Boolean = false
+    ) {
+        val repo = cloudflareEdgeRepository ?: return
+        val edgeState = _uiState.value.cloudflareEdge
+        if (!repo.endpointValidation.isConfiguredAndSafe) {
+            _uiState.update { cur ->
+                cur.copy(
+                    cloudflareEdge = cur.cloudflareEdge.copy(
+                        connectionStatus = CloudflareEdgeConnectionStatus.UNCONFIGURED,
+                        lastErrorMessage = repo.endpointValidation.reason
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    isBusy = true,
+                    lastErrorMessage = null
+                )
+            )
+        }
+        viewModelScope.launch {
+            repo.fetchModuleViaEdgeCache(
+                moduleKey = key,
+                ttlSeconds = edgeState.edgeTtlSeconds,
+                bypassCache = bypassCache
+            ).onSuccess { res ->
+                val isHit = res.cacheHeader.startsWith("HIT", ignoreCase = true)
+                _uiState.update { cur ->
+                    val prev = cur.cloudflareEdge
+                    cur.copy(
+                        cloudflareEdge = prev.copy(
+                            isBusy = false,
+                            connectionStatus = CloudflareEdgeConnectionStatus.AUTH_VERIFIED,
+                            edgeColo = res.edgeColo,
+                            lastCfRay = res.cfRay,
+                            lastLatencyMs = res.latencyMs,
+                            cacheHitCount = prev.cacheHitCount + if (isHit) 1 else 0,
+                            cacheMissCount = prev.cacheMissCount + if (!isHit) 1 else 0,
+                            moduleCacheBadges = prev.moduleCacheBadges + (key to res.cacheHeader),
+                            lastActionMessage = "${key.name}: Edge ${res.cacheHeader} via ${res.edgeColo} (${res.latencyMs}ms • rev v${res.dto.revision})",
+                            lastErrorMessage = null
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { cur ->
+                    cur.copy(
+                        cloudflareEdge = cur.cloudflareEdge.copy(
+                            isBusy = false,
+                            lastErrorMessage = err.localizedMessage ?: "Edge cache fetch failed"
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun purgeCloudflareEdgeCache(key: EnterpriseModuleKey? = null) {
+        val repo = cloudflareEdgeRepository ?: return
+        if (!repo.endpointValidation.isConfiguredAndSafe) {
+            _uiState.update { cur ->
+                cur.copy(
+                    cloudflareEdge = cur.cloudflareEdge.copy(
+                        connectionStatus = CloudflareEdgeConnectionStatus.UNCONFIGURED,
+                        lastErrorMessage = repo.endpointValidation.reason
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                cloudflareEdge = cur.cloudflareEdge.copy(
+                    isBusy = true,
+                    lastErrorMessage = null
+                )
+            )
+        }
+        viewModelScope.launch {
+            repo.purgeEdgeCache(key)
+                .onSuccess { res ->
+                    syncAuditToCloud(
+                        action = "CLOUDFLARE_EDGE_CACHE_PURGED",
+                        target = "${res.dto.scope} (${res.dto.purgedEntries}/${res.dto.evaluatedKeys} purged)",
+                        scopeCheck = "Edge PoP ${res.dto.edgeColo} • CF-Ray ${res.cfRay}"
+                    )
+                    _uiState.update { cur ->
+                        val nextBadges = if (key == null) {
+                            EnterpriseModuleKey.entries.associateWith { "PURGED" }
+                        } else {
+                            cur.cloudflareEdge.moduleCacheBadges + (key to "PURGED")
+                        }
+                        cur.copy(
+                            cloudflareEdge = cur.cloudflareEdge.copy(
+                                isBusy = false,
+                                edgeColo = res.dto.edgeColo,
+                                lastCfRay = res.cfRay,
+                                lastLatencyMs = res.latencyMs,
+                                moduleCacheBadges = nextBadges,
+                                lastActionMessage = "Purged ${res.dto.scope} at PoP ${res.dto.edgeColo} (${res.latencyMs}ms)",
+                                lastErrorMessage = null
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            cloudflareEdge = cur.cloudflareEdge.copy(
+                                isBusy = false,
+                                lastErrorMessage = err.localizedMessage ?: "Edge cache purge failed"
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
     fun syncSingleModuleNow(key: EnterpriseModuleKey) {
         val repo = cloudRepository ?: return
         val curState = _uiState.value
@@ -1633,6 +2038,29 @@ class SmartOfficeViewModel(
                     target = "${key.name} (rev v$nextRev • ${encoded.recordCount} rec)",
                     scopeCheck = "Manual Single-Module Sync Verified"
                 )
+                // Keep Cloudflare Edge Cache warm alongside Firestore writes when configured
+                val edgeRepo = cloudflareEdgeRepository
+                val edgeState = _uiState.value.cloudflareEdge
+                if (edgeRepo != null && edgeState.isEndpointConfigured && edgeState.edgeCacheEnabled) {
+                    edgeRepo.warmEdgeCacheForModule(
+                        moduleKey = key,
+                        payloadJson = encoded.payloadJson,
+                        revision = nextRev,
+                        recordCount = encoded.recordCount,
+                        ttlSeconds = edgeState.edgeTtlSeconds
+                    ).onSuccess { warm ->
+                        _uiState.update { cur ->
+                            cur.copy(
+                                cloudflareEdge = cur.cloudflareEdge.copy(
+                                    edgeColo = warm.dto.edgeColo,
+                                    lastCfRay = warm.cfRay,
+                                    lastLatencyMs = warm.latencyMs,
+                                    moduleCacheBadges = cur.cloudflareEdge.moduleCacheBadges + (key to "WARMED")
+                                )
+                            )
+                        }
+                    }
+                }
             }.onFailure { err ->
                 errorMsg = err.localizedMessage
             }

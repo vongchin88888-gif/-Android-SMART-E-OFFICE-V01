@@ -45,7 +45,7 @@ fun CloudSyncCenterSheetContent(
 ) {
     val lang = state.language
     var selectedTab by remember(state.cloudSyncSheetInitialTab) {
-        mutableIntStateOf(state.cloudSyncSheetInitialTab.coerceIn(0, 2))
+        mutableIntStateOf(state.cloudSyncSheetInitialTab.coerceIn(0, 3))
     }
     val syncedModulesCount = state.syncedModulesMap.size
     val syncedBlueprintsCount = state.blueprintCloudMap.size
@@ -249,12 +249,12 @@ fun CloudSyncCenterSheetContent(
                 SegmentedButton(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    shape = SegmentedButtonDefaults.itemShape(0, 3),
+                    shape = SegmentedButtonDefaults.itemShape(0, 4),
                     modifier = Modifier.testTag("cloud_sync_tab_modules")
                 ) {
                     Text(
                         text = BiText("19 Mod", "19 ໂມດູນ").get(lang),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -262,12 +262,12 @@ fun CloudSyncCenterSheetContent(
                 SegmentedButton(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    shape = SegmentedButtonDefaults.itemShape(1, 3),
+                    shape = SegmentedButtonDefaults.itemShape(1, 4),
                     modifier = Modifier.testTag("cloud_sync_tab_blueprints")
                 ) {
                     Text(
-                        text = BiText("A–R ($syncedBlueprintsCount)", "A–R ($syncedBlueprintsCount)").get(lang),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = BiText("A–R", "A–R").get(lang),
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -275,12 +275,25 @@ fun CloudSyncCenterSheetContent(
                 SegmentedButton(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    shape = SegmentedButtonDefaults.itemShape(2, 3),
+                    shape = SegmentedButtonDefaults.itemShape(2, 4),
                     modifier = Modifier.testTag("cloud_sync_tab_backup_retention")
                 ) {
                     Text(
-                        text = BiText("Backup (${state.cloudBackups.size})", "ສຳຮອງ (${state.cloudBackups.size})").get(lang),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = BiText("Backup", "ສຳຮອງ").get(lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                SegmentedButton(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    shape = SegmentedButtonDefaults.itemShape(3, 4),
+                    modifier = Modifier.testTag("cloud_sync_tab_cloudflare_edge")
+                ) {
+                    Text(
+                        text = BiText("Edge CF", "Edge CF").get(lang),
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -443,12 +456,19 @@ fun CloudSyncCenterSheetContent(
                     }
                 }
             }
-        } else {
+        } else if (selectedTab == 2) {
             backupAndRetentionItems(
                 state = state,
                 vm = vm,
                 formatter = formatter
             )
+        } else {
+            item(key = "cloudflare_edge_gateway_section") {
+                CloudflareEdgeGatewaySection(
+                    state = state,
+                    vm = vm
+                )
+            }
         }
 
         item { Spacer(Modifier.height(16.dp)) }

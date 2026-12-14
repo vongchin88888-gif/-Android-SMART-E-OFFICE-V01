@@ -1,0 +1,16 @@
+name = "lhse-smart-office-edge-proxy"
+main = "src/index.ts"
+compatibility_date = "2024-12-30"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "gen-lang-client-0991355145"
+FIRESTORE_DATABASE_ID = "ai-studio-android-lhsesmar-869e33f8-0bc2-42cc-b16e-8ae622909fa6"
+EDGE_CACHE_TTL_SECONDS = "120"
+# Comma-separated allowlist for browser origins (Android native clients omit Origin)
+ALLOWED_ORIGINS = ""
+
+# Optional: Bind a Cloudflare KV namespace for multi-region persistent edge cache fallback
+# [[kv_namespaces]]
+# binding = "LHSE_EDGE_KV"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

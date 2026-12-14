@@ -241,6 +241,12 @@ fun SecurityPermissionsConfigScreen(
                         ) {
                             SecurityKpiBox(
                                 modifier = Modifier.weight(1f),
+                                value = "${policy.roleModuleMatrix.size}",
+                                label = BiText("Matrix Rules", "ກົດ Matrix").get(lang),
+                                accent = SovereignGoldBright
+                            )
+                            SecurityKpiBox(
+                                modifier = Modifier.weight(1f),
                                 value = "${state.managedUserPermissions.size}",
                                 label = BiText("Users", "ຜູ້ໃຊ້").get(lang),
                                 accent = Color.White
@@ -249,12 +255,6 @@ fun SecurityPermissionsConfigScreen(
                                 modifier = Modifier.weight(1f),
                                 value = "${policy.executiveOnlyModules.size}",
                                 label = BiText("Exec Only", "ສະເພາະ EXEC").get(lang),
-                                accent = SovereignGoldBright
-                            )
-                            SecurityKpiBox(
-                                modifier = Modifier.weight(1f),
-                                value = "${policy.staffReadableModules.size}",
-                                label = BiText("Staff Read", "ພະນັກງານອ່ານ").get(lang),
                                 accent = SapphireInfo
                             )
                             SecurityKpiBox(
@@ -357,7 +357,7 @@ fun SecurityPermissionsConfigScreen(
                 }
             }
 
-            // 2. Navigation Tabs
+            // 2. Navigation Tabs (4-Tab Governance Workspace: Visual Matrix, Users, Modules, Rules)
             item(key = "rbac_tabs") {
                 PrimaryTabRow(
                     selectedTabIndex = selectedTab,
@@ -369,10 +369,25 @@ fun SecurityPermissionsConfigScreen(
                         onClick = { selectedTab = 0 },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
+                            .testTag("rbac_tab_matrix"),
+                        text = {
+                            Text(
+                                BiText("Matrix", "ຕາຕະລາງ").get(lang),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        icon = { Icon(Icons.Filled.GridOn, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .testTag("rbac_tab_users"),
                         text = {
                             Text(
-                                BiText("Users (${state.managedUserPermissions.size})", "ຜູ້ໃຊ້ (${state.managedUserPermissions.size})").get(lang),
+                                BiText("Users", "ຜູ້ໃຊ້").get(lang),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -380,14 +395,14 @@ fun SecurityPermissionsConfigScreen(
                         icon = { Icon(Icons.Filled.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                     Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("rbac_tab_modules"),
                         text = {
                             Text(
-                                BiText("Modules (19)", "ໂມດູນ (19)").get(lang),
+                                BiText("Modules", "ໂມດູນ").get(lang),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -395,14 +410,14 @@ fun SecurityPermissionsConfigScreen(
                         icon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                     Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("rbac_tab_rules"),
                         text = {
                             Text(
-                                BiText("Firestore Rules", "ກົດ Firestore").get(lang),
+                                BiText("Rules", "ກົດ Rules").get(lang),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -412,8 +427,19 @@ fun SecurityPermissionsConfigScreen(
                 }
             }
 
-            // TAB 0: USER PERMISSION MANAGEMENT DIRECTORY
+            // TAB 0: INTERACTIVE VISUAL 11x19 RBAC PERMISSION MATRIX EDITOR
             if (selectedTab == 0) {
+                item(key = "rbac_visual_matrix_tab") {
+                    RbacVisualMatrixEditorSection(
+                        state = state,
+                        vm = vm,
+                        canManagePolicies = canManagePolicies
+                    )
+                }
+            }
+
+            // TAB 1: USER PERMISSION MANAGEMENT DIRECTORY
+            if (selectedTab == 1) {
                 item(key = "users_toolbar") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -477,8 +503,8 @@ fun SecurityPermissionsConfigScreen(
                 }
             }
 
-            // TAB 1: 19-MODULE ACCESS RESTRICTION MATRIX
-            if (selectedTab == 1) {
+            // TAB 2: 19-MODULE ACCESS TIER CONTROLS
+            if (selectedTab == 2) {
                 item(key = "policy_switches") {
                     Card(
                         shape = MaterialTheme.shapes.medium,
@@ -627,8 +653,8 @@ fun SecurityPermissionsConfigScreen(
                 }
             }
 
-            // TAB 2: FIRESTORE SECURITY RULES SIMULATOR & LIVE RULES INSPECTOR
-            if (selectedTab == 2) {
+            // TAB 3: FIRESTORE SECURITY RULES SIMULATOR & LIVE RULES INSPECTOR
+            if (selectedTab == 3) {
                 item(key = "rules_simulator") {
                     val simDecision = remember(simRole, simModule, policy) {
                         RbacAccessEvaluator.evaluate(simRole, simModule, policy)

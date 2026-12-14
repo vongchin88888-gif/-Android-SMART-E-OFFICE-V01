@@ -222,6 +222,10 @@
         "executiveOnlyModules": { "type": "array", "description": "Bounded list (<=19) of module keys restricted exclusively to Executive/Admin roles." },
         "staffReadableModules": { "type": "array", "description": "Bounded list (<=19) of module keys readable by Staff roles." },
         "staffWritableModules": { "type": "array", "description": "Bounded list (<=19) of module keys writable by Staff roles." },
+        "roleModuleMatrix": {
+          "type": "object",
+          "description": "Fine-grained Role x Module permission matrix map (keys: '<ROLE_ID>__<MODULE_KEY>', values: 'DENY' | 'READ' | 'RW', max 209 entries) enforced directly by Firestore security rules."
+        },
         "rulesRevision": { "type": "integer", "minimum": 1 },
         "policyNotes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },

@@ -821,5 +821,168 @@ test("CloudUserPermission: Executive manages user permissions CRUD; Staff & cros
   );
 });
 
+// 11. Interactive Visual RBAC Matrix Overrides (roleModuleMatrix) Direct Firestore Rules Enforcement
+test("CloudRbacSecurityPolicy roleModuleMatrix: per-role per-module cells enforce READ/RW/DENY directly in Firestore rules; invalid values rejected", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  // Seed Executive profile
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Dr. Bounmy Sengsavang",
+      email: "bounmy@lhse.gov.la",
+      roleId: "EXECUTIVE",
+      departmentCode: "EXEC",
+      languageCode: "EN",
+      darkMode: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Seed rbac_policy with explicit Role x Module matrix overrides
+  const policyWithMatrix = {
+    userId: ALICE_UID,
+    enforceRoleRestrictions: true,
+    strictExecutiveWriteOnly: false,
+    requireMfaForSensitiveModules: true,
+    allowStaffExportReports: false,
+    executiveOnlyModules: ["M01_EXEC_GOV", "M06_PAYROLL"],
+    staffReadableModules: ["M04_ATTENDANCE", "M05_LEAVE_HR"],
+    staffWritableModules: ["M04_ATTENDANCE"],
+    roleModuleMatrix: {
+      "EMPLOYEE__M06_PAYROLL": "READ",
+      "EMPLOYEE__M04_ATTENDANCE": "DENY",
+      "FINANCE_OFFICER__M13_ASSETS_ERM": "RW",
+      "AUDITOR__M19_SMART_IOT": "DENY",
+      "EXECUTIVE__M14_TASKS_CYBER": "READ",
+    },
+    rulesRevision: 3,
+    policyNotes: "Visual RBAC Matrix Editor direct Firestore policy",
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("securityConfig").doc("rbac_policy").set(policyWithMatrix)
+  );
+
+  // Reject invalid matrix permission code ("ADMIN" not in ['DENY','READ','RW'])
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("securityConfig").doc("rbac_policy").update({
+      roleModuleMatrix: {
+        "EMPLOYEE__M06_PAYROLL": "ADMIN",
+      },
+      rulesRevision: 4,
+      updatedAt: new Date(Date.now() - 4000),
+    })
+  );
+
+  // Seed module docs as SUPER_ADMIN (always immune to matrix lockout)
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      roleId: "SUPER_ADMIN",
+      updatedAt: new Date(Date.now() - 3500),
+    })
+  );
+  const makeModuleDoc = (key, num, title) => ({
+    userId: ALICE_UID,
+    moduleKey: key,
+    moduleNumber: num,
+    moduleTitle: title,
+    recordCount: 12,
+    lastAction: "SEED",
+    revision: 1,
+    payloadJson: "{\"ok\":true}",
+    createdAt: ts,
+    updatedAt: ts,
+  });
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M06_PAYROLL").set(makeModuleDoc("M06_PAYROLL", 6, "Payroll"))
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M04_ATTENDANCE").set(makeModuleDoc("M04_ATTENDANCE", 4, "Attendance"))
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M13_ASSETS_ERM").set(makeModuleDoc("M13_ASSETS_ERM", 13, "Assets"))
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M14_TASKS_CYBER").set(makeModuleDoc("M14_TASKS_CYBER", 14, "Tasks"))
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M19_SMART_IOT").set(makeModuleDoc("M19_SMART_IOT", 19, "IoT"))
+  );
+
+  // Test EMPLOYEE overrides:
+  // 1) EMPLOYEE__M06_PAYROLL = READ -> can get M06_PAYROLL even though it's in executiveOnlyModules, but CANNOT update!
+  // 2) EMPLOYEE__M04_ATTENDANCE = DENY -> CANNOT get M04_ATTENDANCE even though it's in staffWritableModules!
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      roleId: "EMPLOYEE",
+      updatedAt: new Date(Date.now() - 2500),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M06_PAYROLL").get()
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M06_PAYROLL").update({
+      revision: 2,
+      lastAction: "STAFF_WRITE_BLOCKED",
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M04_ATTENDANCE").get()
+  );
+
+  // Test FINANCE_OFFICER override: FINANCE_OFFICER__M13_ASSETS_ERM = RW -> CAN read & write M13_ASSETS_ERM!
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      roleId: "FINANCE_OFFICER",
+      updatedAt: new Date(Date.now() - 1800),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M13_ASSETS_ERM").get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M13_ASSETS_ERM").update({
+      revision: 2,
+      lastAction: "FIN_OFFICER_MATRIX_RW",
+      updatedAt: new Date(Date.now() - 1500),
+    })
+  );
+
+  // Test AUDITOR override: AUDITOR__M19_SMART_IOT = DENY -> blocked from reading M19!
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      roleId: "AUDITOR",
+      updatedAt: new Date(Date.now() - 1200),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M19_SMART_IOT").get()
+  );
+
+  // Test EXECUTIVE override: EXECUTIVE__M14_TASKS_CYBER = READ -> can get M14, denied write on M14!
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      roleId: "EXECUTIVE",
+      updatedAt: new Date(Date.now() - 900),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M14_TASKS_CYBER").get()
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("modules").doc("M14_TASKS_CYBER").update({
+      revision: 2,
+      lastAction: "EXEC_MATRIX_READONLY_BLOCKED",
+      updatedAt: new Date(Date.now() - 600),
+    })
+  );
+});
+
 
 

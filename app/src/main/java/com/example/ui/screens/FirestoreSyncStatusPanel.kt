@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.CloudflareEdgeConnectionStatus
 import com.example.data.EnterpriseModuleKey
 import com.example.model.BiText
 import com.example.ui.theme.*
@@ -473,6 +474,102 @@ fun FirestoreSyncStatusPanel(
                         imageVector = Icons.Filled.ChevronRight,
                         contentDescription = "Configure Backup & Retention",
                         tint = SovereignGoldBright,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Cloudflare Workers Edge Caching & Auth Proxy Strip
+            val edge = state.cloudflareEdge
+            val edgeAccent = when (edge.connectionStatus) {
+                CloudflareEdgeConnectionStatus.AUTH_VERIFIED -> EmeraldOperational
+                CloudflareEdgeConnectionStatus.CONNECTED -> SapphireInfo
+                CloudflareEdgeConnectionStatus.CHECKING -> AmberWarning
+                CloudflareEdgeConnectionStatus.ERROR -> CrimsonAlert
+                CloudflareEdgeConnectionStatus.UNCONFIGURED -> SovereignGoldBright
+            }
+            val edgeTitle = when (edge.connectionStatus) {
+                CloudflareEdgeConnectionStatus.AUTH_VERIFIED -> BiText(
+                    "Cloudflare Edge Verified • PoP ${edge.edgeColo}",
+                    "Cloudflare Edge ຢືນຢັນແລ້ວ • PoP ${edge.edgeColo}"
+                ).get(lang)
+                CloudflareEdgeConnectionStatus.CONNECTED -> BiText(
+                    "Cloudflare Edge Online • PoP ${edge.edgeColo}",
+                    "Cloudflare Edge ອອນໄລນ໌ • PoP ${edge.edgeColo}"
+                ).get(lang)
+                CloudflareEdgeConnectionStatus.CHECKING -> BiText(
+                    "Probing Cloudflare Edge Gateway...",
+                    "ກຳລັງກວດສອບ Cloudflare Edge..."
+                ).get(lang)
+                CloudflareEdgeConnectionStatus.ERROR -> BiText(
+                    "Cloudflare Edge Gateway Attention Needed",
+                    "Cloudflare Edge ຕ້ອງການກວດສອບ"
+                ).get(lang)
+                CloudflareEdgeConnectionStatus.UNCONFIGURED -> BiText(
+                    "Cloudflare Workers Edge & Auth Proxy",
+                    "Cloudflare Workers Edge & Auth Proxy"
+                ).get(lang)
+            }
+            val edgeSubtitle = if (edge.isEndpointConfigured) {
+                val lat = edge.lastLatencyMs?.let { "${it}ms" } ?: "--"
+                "TTL ${edge.edgeTtlSeconds}s • HIT ${edge.cacheHitCount} / MISS ${edge.cacheMissCount} • $lat"
+            } else {
+                BiText(
+                    "Deploy Worker & set CLOUDFLARE_WORKER_BASE_URL in Secrets",
+                    "ຕິດຕັ້ງ Worker & ຕັ້ງຄ່າ CLOUDFLARE_WORKER_BASE_URL"
+                ).get(lang)
+            }
+            Surface(
+                onClick = { vm.setCloudSyncSheetOpen(open = true, initialTab = 3) },
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, edgeAccent.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("panel_cloudflare_edge_strip")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = edgeAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = edgeTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = edgeSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.74f),
+                                fontFamily = MonoFontFamily,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = "Open Cloudflare Edge Gateway",
+                        tint = edgeAccent,
                         modifier = Modifier.size(20.dp)
                     )
                 }

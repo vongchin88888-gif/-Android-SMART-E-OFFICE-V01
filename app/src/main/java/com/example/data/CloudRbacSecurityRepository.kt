@@ -54,6 +54,23 @@ enum class ModuleAccessLevel(val badge: String, val label: BiText) {
     STAFF_READ_WRITE("STAFF R/W", BiText("Staff Read & Write", "ພະນັກງານອ່ານ/ແກ້ໄຂ"))
 }
 
+enum class MatrixCellPermission(val code: String, val shortLabel: String, val label: BiText) {
+    DENY("DENY", "DENY", BiText("Deny Access", "ປິດກັ້ນ")),
+    READ("READ", "READ", BiText("Read Only", "ອ່ານຢ່າງດຽວ")),
+    RW("RW", "R/W", BiText("Read & Write", "ອ່ານ & ແກ້ໄຂ"));
+
+    fun next(): MatrixCellPermission = when (this) {
+        DENY -> READ
+        READ -> RW
+        RW -> DENY
+    }
+
+    companion object {
+        fun fromCode(raw: String?): MatrixCellPermission? =
+            entries.firstOrNull { it.code == raw }
+    }
+}
+
 data class ModuleAccessDecision(
     val canRead: Boolean,
     val canWrite: Boolean,
@@ -107,6 +124,7 @@ data class CloudRbacSecurityPolicy(
     val executiveOnlyModules: List<String> = DEFAULT_EXECUTIVE_ONLY_MODULES,
     val staffReadableModules: List<String> = DEFAULT_STAFF_READABLE_MODULES,
     val staffWritableModules: List<String> = DEFAULT_STAFF_WRITABLE_MODULES,
+    val roleModuleMatrix: Map<String, String> = emptyMap(),
     val rulesRevision: Int = 1,
     val policyNotes: String = "LHSE Zero-Trust Executive vs Staff Firestore RBAC Policy",
     @ServerTimestamp val createdAt: Timestamp? = null,
@@ -121,6 +139,9 @@ data class CloudRbacSecurityPolicy(
             else -> ModuleAccessLevel.EXECUTIVE_ONLY
         }
     }
+
+    fun explicitMatrixCell(role: RbacRole, moduleKey: EnterpriseModuleKey): MatrixCellPermission? =
+        MatrixCellPermission.fromCode(roleModuleMatrix[RbacAccessEvaluator.matrixCellKey(role, moduleKey)])
 }
 
 @Keep
@@ -155,6 +176,25 @@ data class CloudUserPermission(
 object RbacAccessEvaluator {
 
     private val VALID_MODULE_KEYS: Set<String> = EnterpriseModuleKey.entries.map { it.name }.toSet()
+    private val VALID_ROLE_IDS: Set<String> = RbacRole.entries.map { it.name }.toSet()
+    private val VALID_MATRIX_VALUES: Set<String> = MatrixCellPermission.entries.map { it.code }.toSet()
+
+    fun matrixCellKey(role: RbacRole, moduleKey: EnterpriseModuleKey): String =
+        "${role.name}__${moduleKey.name}"
+
+    fun sanitizeRoleModuleMatrix(raw: Map<String, String>): Map<String, String> =
+        raw.entries
+            .asSequence()
+            .filter { (key, value) ->
+                val parts = key.split("__")
+                parts.size == 2 &&
+                    parts[0] in VALID_ROLE_IDS &&
+                    parts[0] != RbacRole.SUPER_ADMIN.name &&
+                    parts[1] in VALID_MODULE_KEYS &&
+                    value in VALID_MATRIX_VALUES
+            }
+            .take(209)
+            .associate { it.key to it.value }
 
     fun isExecutiveOrAdmin(role: RbacRole): Boolean =
         RoleAccessTier.fromRole(role) == RoleAccessTier.EXECUTIVE_ADMIN
@@ -186,6 +226,60 @@ object RbacAccessEvaluator {
         else -> false
     }
 
+    /**
+     * Baseline tier-derived permission before any explicit `roleModuleMatrix` cell override.
+     */
+    fun baselineCellPermission(
+        role: RbacRole,
+        moduleKey: EnterpriseModuleKey,
+        policy: CloudRbacSecurityPolicy
+    ): MatrixCellPermission {
+        if (!policy.enforceRoleRestrictions || role == RbacRole.SUPER_ADMIN) {
+            return MatrixCellPermission.RW
+        }
+        if (isExecutiveOrAdmin(role)) return MatrixCellPermission.RW
+        if (role == RbacRole.AUDITOR) return MatrixCellPermission.READ
+        if (isOfficerSpecialtyModule(role, moduleKey)) {
+            return if (policy.strictExecutiveWriteOnly) MatrixCellPermission.READ else MatrixCellPermission.RW
+        }
+        val key = moduleKey.name
+        val canRead = (key !in policy.executiveOnlyModules) && (key in policy.staffReadableModules)
+        val canWrite = canRead && !policy.strictExecutiveWriteOnly && (key in policy.staffWritableModules)
+        return when {
+            !canRead -> MatrixCellPermission.DENY
+            canWrite -> MatrixCellPermission.RW
+            else -> MatrixCellPermission.READ
+        }
+    }
+
+    /**
+     * Effective Role x Module permission considering both explicit `roleModuleMatrix` cells
+     * and global `strictExecutiveWriteOnly` / `enforceRoleRestrictions` guards.
+     */
+    fun effectiveCellPermission(
+        role: RbacRole,
+        moduleKey: EnterpriseModuleKey,
+        policy: CloudRbacSecurityPolicy,
+        overrideMap: Map<String, String> = policy.roleModuleMatrix
+    ): MatrixCellPermission {
+        if (!policy.enforceRoleRestrictions || role == RbacRole.SUPER_ADMIN) {
+            return MatrixCellPermission.RW
+        }
+        val explicit = MatrixCellPermission.fromCode(overrideMap[matrixCellKey(role, moduleKey)])
+        if (explicit != null) {
+            return if (
+                explicit == MatrixCellPermission.RW &&
+                !isExecutiveOrAdmin(role) &&
+                policy.strictExecutiveWriteOnly
+            ) {
+                MatrixCellPermission.READ
+            } else {
+                explicit
+            }
+        }
+        return baselineCellPermission(role, moduleKey, policy)
+    }
+
     fun evaluate(
         role: RbacRole,
         moduleKey: EnterpriseModuleKey,
@@ -205,6 +299,63 @@ object RbacAccessEvaluator {
                 )
             )
         }
+        if (role == RbacRole.SUPER_ADMIN) {
+            return ModuleAccessDecision(
+                canRead = true,
+                canWrite = true,
+                isExecutiveOnly = execOnly,
+                badge = "SUPER R/W",
+                reason = BiText(
+                    "Super Admin retains permanent anti-lockout Read & Write clearance in Firestore Rules.",
+                    "Super Admin ມີສິດອ່ານ ແລະ ແກ້ໄຂຖາວອນ (ປ້ອງກັນການລັອກລະບົບ) ໃນ Firestore Rules"
+                )
+            )
+        }
+
+        // Direct Role x Module Matrix Cell Evaluation (matches `hasMatrixCell` in firestore.rules)
+        val explicitCell = policy.explicitMatrixCell(role, moduleKey)
+        if (explicitCell != null) {
+            val effective = effectiveCellPermission(role, moduleKey, policy)
+            return when (effective) {
+                MatrixCellPermission.DENY -> ModuleAccessDecision(
+                    canRead = false,
+                    canWrite = false,
+                    isExecutiveOnly = true,
+                    badge = "MATRIX DENY",
+                    reason = BiText(
+                        "Explicit RBAC Matrix rule denies ${role.name} access to ${moduleKey.titleEn}.",
+                        "ກົດ RBAC Matrix ປິດກັ້ນບົດບາດ ${role.name} ບໍ່ໃຫ້ເຂົ້າເຖິງ ${moduleKey.titleLo}"
+                    )
+                )
+                MatrixCellPermission.READ -> ModuleAccessDecision(
+                    canRead = true,
+                    canWrite = false,
+                    isExecutiveOnly = execOnly,
+                    badge = "MATRIX READ",
+                    reason = BiText(
+                        if (explicitCell == MatrixCellPermission.RW && policy.strictExecutiveWriteOnly)
+                            "Matrix grants R/W, clamped to Read-Only by global Strict Executive Writes."
+                        else
+                            "Explicit RBAC Matrix rule grants ${role.name} Read-Only access to ${moduleKey.titleEn}.",
+                        if (explicitCell == MatrixCellPermission.RW && policy.strictExecutiveWriteOnly)
+                            "Matrix ອະນຸຍາດ R/W ແຕ່ຖືກຈຳກັດເປັນອ່ານຢ່າງດຽວໂດຍໂໝດ Strict Executive Writes"
+                        else
+                            "ກົດ RBAC Matrix ອະນຸຍາດ ${role.name} ອ່ານຢ່າງດຽວສຳລັບ ${moduleKey.titleLo}"
+                    )
+                )
+                MatrixCellPermission.RW -> ModuleAccessDecision(
+                    canRead = true,
+                    canWrite = true,
+                    isExecutiveOnly = execOnly,
+                    badge = "MATRIX R/W",
+                    reason = BiText(
+                        "Explicit RBAC Matrix rule grants ${role.name} Read & Write access to ${moduleKey.titleEn}.",
+                        "ກົດ RBAC Matrix ອະນຸຍາດ ${role.name} ອ່ານ ແລະ ແກ້ໄຂ ${moduleKey.titleLo}"
+                    )
+                )
+            }
+        }
+
         if (isExecutiveOrAdmin(role)) {
             return ModuleAccessDecision(
                 canRead = true,
@@ -333,48 +484,89 @@ object RbacAccessEvaluator {
     fun sanitizeModuleList(raw: List<String>): List<String> =
         raw.filter { it in VALID_MODULE_KEYS }.distinct().take(19)
 
-    fun generateLiveRulesPreview(policy: CloudRbacSecurityPolicy): String {
+    fun generateCellFirestoreRuleSnippet(
+        role: RbacRole,
+        moduleKey: EnterpriseModuleKey,
+        cell: MatrixCellPermission,
+        isExplicitOverride: Boolean,
+        policy: CloudRbacSecurityPolicy
+    ): String {
+        val mapKey = matrixCellKey(role, moduleKey)
+        val canRead = cell != MatrixCellPermission.DENY || !policy.enforceRoleRestrictions || role == RbacRole.SUPER_ADMIN
+        val canWrite = (cell == MatrixCellPermission.RW && (isExecutiveOrAdmin(role) || !policy.strictExecutiveWriteOnly)) ||
+            !policy.enforceRoleRestrictions || role == RbacRole.SUPER_ADMIN
+        val modeTag = when {
+            role == RbacRole.SUPER_ADMIN -> "SUPER_ADMIN anti-lockout guard"
+            isExplicitOverride -> "Explicit matrix cell: roleModuleMatrix['$mapKey'] == '${cell.code}'"
+            else -> "Tier baseline rule (no cell override)"
+        }
+        return """
+// Target: /users/{uid}/modules/${moduleKey.name}
+// Role:   ${role.name} (${RoleAccessTier.fromRole(role).shortBadge})
+// Source: $modeTag
+allow get:    ${if (canRead) "ALLOW" else "DENY"} // canReadModuleByRole(uid, '${moduleKey.name}')
+allow create: ${if (canWrite) "ALLOW" else "DENY"} // canWriteModuleByRole(uid, '${moduleKey.name}')
+allow update: ${if (canWrite) "ALLOW" else "DENY"} // canWriteModuleByRole(uid, '${moduleKey.name}')
+        """.trimIndent()
+    }
+
+    fun generateLiveRulesPreview(
+        policy: CloudRbacSecurityPolicy,
+        overrideMatrix: Map<String, String> = policy.roleModuleMatrix
+    ): String {
         val execList = policy.executiveOnlyModules.joinToString(", ") { "'$it'" }
         val staffRead = policy.staffReadableModules.joinToString(", ") { "'$it'" }
         val staffWrite = policy.staffWritableModules.joinToString(", ") { "'$it'" }
+        val matrixPreview = if (overrideMatrix.isEmpty()) {
+            "  // (No explicit cell overrides — using tier baseline)"
+        } else {
+            overrideMatrix.entries.sortedBy { it.key }.take(18).joinToString("\n") { (k, v) ->
+                "  //   '$k': '$v'"
+            } + if (overrideMatrix.size > 18) "\n  //   ... (+${overrideMatrix.size - 18} more cell rules)" else ""
+        }
         return """
 // LHSE Firestore Security Rules — Revision v${policy.rulesRevision}
 // Enforcement: ${if (policy.enforceRoleRestrictions) "ACTIVE (SERVER-ENFORCED)" else "ADVISORY"}
 // Strict Exec-Only Writes: ${policy.strictExecutiveWriteOnly}
+// Explicit Role x Module Matrix Overrides (${overrideMatrix.size} cells):
+$matrixPreview
 
-function canManageSecurityPolicies(userId) {
-  return isBootstrappedAdmin() ||
-         isExecutiveRoleName(userRoleId(userId));
+function hasMatrixCell(userId, roleId, moduleKey) {
+  return ('roleModuleMatrix' in rbacPolicyData(userId)) &&
+         ((roleId + '__' + moduleKey) in rbacPolicyData(userId).roleModuleMatrix);
 }
 
 function canReadModuleByRole(userId, moduleKey) {
   return !rbacPolicyData(userId).enforceRoleRestrictions ||
-         isExecutiveRoleName(userRoleId(userId)) ||
-         userRoleId(userId) == 'AUDITOR' ||
-         isOfficerSpecialtyModule(userRoleId(userId), moduleKey) ||
-         (!(moduleKey in [$execList]) &&
-          (moduleKey in [$staffRead]));
+         userRoleId(userId) == 'SUPER_ADMIN' ||
+         (hasMatrixCell(userId, userRoleId(userId), moduleKey)
+           ? rbacPolicyData(userId).roleModuleMatrix[userRoleId(userId) + '__' + moduleKey] in ['READ', 'RW']
+           : (isExecutiveRoleName(userRoleId(userId)) ||
+              userRoleId(userId) == 'AUDITOR' ||
+              isOfficerSpecialtyModule(userRoleId(userId), moduleKey) ||
+              (!(moduleKey in [$execList]) && (moduleKey in [$staffRead]))));
 }
 
 function canWriteModuleByRole(userId, moduleKey) {
   return !rbacPolicyData(userId).enforceRoleRestrictions ||
-         isExecutiveRoleName(userRoleId(userId)) ||
-         (userRoleId(userId) != 'AUDITOR' &&
-          !rbacPolicyData(userId).strictExecutiveWriteOnly &&
-          (isOfficerSpecialtyModule(userRoleId(userId), moduleKey) ||
-           (!(moduleKey in [$execList]) &&
-            (moduleKey in [$staffWrite]))));
+         userRoleId(userId) == 'SUPER_ADMIN' ||
+         (hasMatrixCell(userId, userRoleId(userId), moduleKey)
+           ? (rbacPolicyData(userId).roleModuleMatrix[userRoleId(userId) + '__' + moduleKey] == 'RW' &&
+              (isExecutiveRoleName(userRoleId(userId)) || !rbacPolicyData(userId).strictExecutiveWriteOnly))
+           : (isExecutiveRoleName(userRoleId(userId)) ||
+              (userRoleId(userId) != 'AUDITOR' &&
+               !rbacPolicyData(userId).strictExecutiveWriteOnly &&
+               (isOfficerSpecialtyModule(userRoleId(userId), moduleKey) ||
+                (!(moduleKey in [$execList]) && (moduleKey in [$staffWrite]))))));
 }
 
 match /users/{userId}/modules/{moduleKey} {
   allow get: if isOwner(userId) && canReadModuleByRole(userId, moduleKey);
-  allow update: if isOwner(userId) && canWriteModuleByRole(userId, moduleKey);
+  allow create, update: if isOwner(userId) && canWriteModuleByRole(userId, moduleKey);
 }
-match /users/{userId}/securityConfig/{configId} {
-  allow update: if isOwner(userId) && canManageSecurityPolicies(userId);
-}
-match /users/{userId}/userPermissions/{memberId} {
-  allow create, update, delete: if isOwner(userId) && canManageSecurityPolicies(userId);
+match /users/{userId}/securityConfig/rbac_policy {
+  allow update: if isOwner(userId) && canManageSecurityPolicies(userId)
+                && isValidRoleModuleMatrix(request.resource.data.roleModuleMatrix);
 }
         """.trimIndent()
     }
@@ -477,6 +669,7 @@ class CloudRbacSecurityRepository(
                     "executiveOnlyModules" to basePolicy.executiveOnlyModules,
                     "staffReadableModules" to basePolicy.staffReadableModules,
                     "staffWritableModules" to basePolicy.staffWritableModules,
+                    "roleModuleMatrix" to emptyMap<String, String>(),
                     "rulesRevision" to 1,
                     "policyNotes" to basePolicy.policyNotes,
                     "createdAt" to FieldValue.serverTimestamp(),
@@ -620,6 +813,7 @@ class CloudRbacSecurityRepository(
             val safeStaffRead = RbacAccessEvaluator.sanitizeModuleList(policy.staffReadableModules)
             val safeStaffWrite = RbacAccessEvaluator.sanitizeModuleList(policy.staffWritableModules)
                 .filter { it in safeStaffRead && it !in safeExec }
+            val safeMatrix = RbacAccessEvaluator.sanitizeRoleModuleMatrix(policy.roleModuleMatrix)
             val safeNotes = policy.policyNotes.trim().take(300)
 
             if (snap.exists()) {
@@ -632,6 +826,7 @@ class CloudRbacSecurityRepository(
                         "executiveOnlyModules" to safeExec,
                         "staffReadableModules" to safeStaffRead,
                         "staffWritableModules" to safeStaffWrite,
+                        "roleModuleMatrix" to safeMatrix,
                         "rulesRevision" to nextRevision,
                         "policyNotes" to safeNotes,
                         "updatedAt" to FieldValue.serverTimestamp()
@@ -648,6 +843,7 @@ class CloudRbacSecurityRepository(
                         "executiveOnlyModules" to safeExec,
                         "staffReadableModules" to safeStaffRead,
                         "staffWritableModules" to safeStaffWrite,
+                        "roleModuleMatrix" to safeMatrix,
                         "rulesRevision" to nextRevision,
                         "policyNotes" to safeNotes,
                         "createdAt" to FieldValue.serverTimestamp(),

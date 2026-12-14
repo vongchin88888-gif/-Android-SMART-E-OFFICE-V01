@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.CloudBackupRetentionRepository
 import com.example.data.CloudRbacSecurityRepository
+import com.example.data.CloudflareEdgeRepository
 import com.example.data.LhseCloudRepository
 import com.example.model.AppLanguage
 import com.example.ui.screens.GoogleAuthGateScreen
@@ -120,7 +121,8 @@ class MainActivity : ComponentActivity() {
                                     networkMonitor = NetworkConnectivityMonitor(app),
                                     backupRepository = CloudBackupRetentionRepository(db),
                                     backupScheduler = DailyBackupWorkScheduler(app),
-                                    rbacSecurityRepository = CloudRbacSecurityRepository(db)
+                                    rbacSecurityRepository = CloudRbacSecurityRepository(db),
+                                    cloudflareEdgeRepository = CloudflareEdgeRepository()
                                 )
                             }
                         }
